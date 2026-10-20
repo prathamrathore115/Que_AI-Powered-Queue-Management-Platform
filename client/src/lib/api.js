@@ -12,8 +12,8 @@ const api = axios.create({
 // Request interceptor — attach CSRF token from cookie
 api.interceptors.request.use((config) => {
   // For state-changing methods, extract CSRF token from cookie
-  if (['post', 'put', 'patch', 'delete'].includes(config.method)) {
-    const csrfToken = getCookie('csrf-token');
+  if (['post', 'put', 'patch', 'delete'].includes(config.method?.toLowerCase())) {
+    const csrfToken = getCookie('que_csrf_token') || getCookie('csrf-token');
     if (csrfToken) {
       config.headers['X-CSRF-Token'] = csrfToken;
     }
@@ -24,10 +24,7 @@ api.interceptors.request.use((config) => {
 // Response interceptor — unwrap { success, data, error } envelope
 api.interceptors.response.use(
   (response) => {
-    // Unwrap API envelope: return data directly
-    if (response.data?.success) {
-      return response.data.data;
-    }
+    // If enveloped with success: true, return response.data so response.data.user etc. are accessible
     return response.data;
   },
   async (error) => {

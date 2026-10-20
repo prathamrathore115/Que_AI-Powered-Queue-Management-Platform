@@ -5,7 +5,11 @@ import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
 import env from './config/env.js';
 import { requestId, requestLogger, errorHandler, notFoundHandler } from './middleware/common.js';
+import { csrfProtection } from './middleware/csrf.js';
 import { getConnectionStatus } from './config/database.js';
+import authRoutes from './modules/auth/auth.routes.js';
+import usersRoutes from './modules/users/users.routes.js';
+import devRoutes from './modules/dev/dev.routes.js';
 
 const app = express();
 
@@ -75,9 +79,13 @@ app.get('/api/v1/ready', (req, res) => {
   res.json({ success: true, data: { status: 'ready' } });
 });
 
-// ── API Routes (will be added per module) ──
-// import authRoutes from './modules/auth/auth.routes.js';
-// app.use('/api/v1/auth', authRoutes);
+// ── CSRF Protection ──
+app.use(csrfProtection);
+
+// ── API Routes ──
+app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/users', usersRoutes);
+app.use('/api/v1/dev', devRoutes);
 
 // ── 404 & Error Handler ──
 app.use('/api', notFoundHandler);
