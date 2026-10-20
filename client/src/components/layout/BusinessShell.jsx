@@ -1,34 +1,61 @@
-import { useState } from 'react';
-import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { useState, useEffect, useCallback } from 'react';
+import { Link, Outlet, useNavigate, useLocation, useParams } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Calendar, Scissors, UserCheck,
-  BarChart3, Settings, ShieldAlert, LogOut, Menu, X, ArrowLeft
+  Settings, ShieldAlert, LogOut, Menu, X, ArrowLeft,
+  ChevronDown, Building2, Plus
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/Avatar';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Badge } from '@/components/ui/Badge';
+import { StatusPill } from '@/components/ui/StatusPill';
 import { useAuthStore } from '@/stores/authStore';
+import api from '@/lib/api';
 
 export default function BusinessShell() {
+  const { businessId } = useParams();
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [business, setBusiness] = useState(null);
+  const [loadingBusiness, setLoadingBusiness] = useState(true);
+
+  const fetchBusiness = useCallback(async () => {
+    if (!businessId) {
+      setLoadingBusiness(false);
+      return;
+    }
+    try {
+      const res = await api.get(`/businesses/${businessId}`);
+      setBusiness(res.data);
+    } catch (err) {
+      console.error('Failed to load business', err);
+    } finally {
+      setLoadingBusiness(false);
+    }
+  }, [businessId]);
+
+  useEffect(() => {
+    fetchBusiness();
+  }, [fetchBusiness]);
 
   const handleLogout = async () => {
     await logout();
     navigate('/login');
   };
 
+  const basePath = businessId ? `/biz/${businessId}` : '/biz';
+
   const navItems = [
-    { label: 'Overview', path: '/biz', icon: LayoutDashboard },
-    { label: 'Queues & Console', path: '/biz/queues', icon: Users },
-    { label: 'Appointments', path: '/biz/appointments', icon: Calendar },
-    { label: 'Services', path: '/biz/services', icon: Scissors },
-    { label: 'Staff & Team', path: '/biz/staff', icon: UserCheck },
-    { label: 'Analytics', path: '/biz/analytics', icon: BarChart3 },
-    { label: 'Settings', path: '/biz/settings', icon: Settings },
-    { label: 'Audit Log', path: '/biz/audit', icon: ShieldAlert },
+    { label: 'Overview', path: basePath, icon: LayoutDashboard },
+    { label: 'Queues & Console', path: `${basePath}/queues`, icon: Users },
+    { label: 'Appointments', path: `${basePath}/appointments`, icon: Calendar },
+    { label: 'Services', path: `${basePath}/services`, icon: Scissors },
+    { label: 'Staff & Team', path: `${basePath}/staff`, icon: UserCheck },
+    { label: 'Settings', path: `${basePath}/settings`, icon: Settings },
+    { label: 'Audit Log', path: `${basePath}/audit`, icon: ShieldAlert },
   ];
 
   return (
@@ -47,14 +74,41 @@ export default function BusinessShell() {
           </Link>
         </div>
 
-        {/* Business Selector Header */}
+        {/* Business Selector / Current Location Header */}
         <div className="p-4 border-b border-[hsl(var(--border))]">
-          <div className="p-3 rounded-xl bg-[hsl(var(--muted)/0.6)] border border-[hsl(var(--border))]">
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-bold truncate">Metro Health Clinic</span>
-              <Badge variant="outline" className="text-[10px] text-emerald-500 border-emerald-500/30">Active</Badge>
+          <div className="p-3 rounded-xl bg-[hsl(var(--muted)/0.6)] border border-[hsl(var(--border))] space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold truncate">
+                {business?.name || (loadingBusiness ? 'Loading...' : 'Select Business')}
+              </span>
+              {business?.status ? (
+                <StatusPill status={business.status} />
+              ) : (
+                <Badge variant="outline" className="text-[10px]">
+                  Portal
+                </Badge>
+              )}
             </div>
-            <p className="text-[11px] text-[hsl(var(--muted-foreground))]">Express Clinic &bull; Boston, MA</p>
+            <p className="text-[11px] text-[hsl(var(--muted-foreground))] truncate">
+              {business?.category ? `${business.category} • ` : ''}
+              {business?.address?.city || 'No location set'}
+            </p>
+
+            <div className="pt-1.5 border-t border-[hsl(var(--border)/0.7)] flex items-center justify-between text-[11px]">
+              <Link
+                to="/biz"
+                className="text-[hsl(var(--primary))] hover:underline flex items-center gap-1 font-medium"
+              >
+                Switch <ChevronDown size={12} />
+              </Link>
+              <Link
+                to="/biz/onboarding"
+                className="text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] flex items-center gap-0.5"
+                title="Add Another Location"
+              >
+                <Plus size={11} /> New
+              </Link>
+            </div>
           </div>
         </div>
 
@@ -65,7 +119,7 @@ export default function BusinessShell() {
             const Icon = item.icon;
             return (
               <Link
-                key={item.path}
+                key={item.label}
                 to={item.path}
                 className={`flex items-center gap-3 px-3.5 py-2.5 rounded-[var(--radius-lg)] text-sm font-medium transition-colors ${
                   isActive
@@ -97,7 +151,9 @@ export default function BusinessShell() {
               </Avatar>
               <div className="truncate max-w-[100px]">
                 <p className="text-xs font-semibold truncate leading-none">{user?.name}</p>
-                <p className="text-[10px] text-[hsl(var(--muted-foreground))] uppercase font-mono mt-0.5">Owner</p>
+                <p className="text-[10px] text-[hsl(var(--muted-foreground))] uppercase font-mono mt-0.5">
+                  {user?.role || 'Staff'}
+                </p>
               </div>
             </div>
             <button
@@ -127,7 +183,7 @@ export default function BusinessShell() {
                 const Icon = item.icon;
                 return (
                   <Link
-                    key={item.path}
+                    key={item.label}
                     to={item.path}
                     onClick={() => setSidebarOpen(false)}
                     className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm hover:bg-[hsl(var(--muted))]"
@@ -153,9 +209,12 @@ export default function BusinessShell() {
             >
               <Menu size={20} />
             </button>
-            <h2 className="text-base font-bold capitalize">
-              {location.pathname.split('/').pop() || 'Overview'}
-            </h2>
+            <div className="flex items-center gap-2">
+              <Building2 size={16} className="text-[hsl(var(--primary))] hidden sm:inline" />
+              <h2 className="text-sm font-bold truncate">
+                {business?.name || 'Business Workspace'}
+              </h2>
+            </div>
           </div>
 
           <div className="flex items-center gap-3">
@@ -165,7 +224,7 @@ export default function BusinessShell() {
 
         {/* Content */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-8">
-          <Outlet />
+          <Outlet context={{ business, reloadBusiness: fetchBusiness, user }} />
         </main>
       </div>
     </div>

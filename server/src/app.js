@@ -10,6 +10,12 @@ import { getConnectionStatus } from './config/database.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import usersRoutes from './modules/users/users.routes.js';
 import devRoutes from './modules/dev/dev.routes.js';
+import businessesRoutes from './modules/businesses/businesses.routes.js';
+import servicesRoutes from './modules/services/services.routes.js';
+import membershipsRoutes from './modules/memberships/memberships.routes.js';
+import auditRoutes from './modules/audit/audit.routes.js';
+import { membershipsController } from './modules/memberships/memberships.controller.js';
+import { authenticate } from './middleware/authenticate.js';
 
 const app = express();
 
@@ -86,6 +92,11 @@ app.use(csrfProtection);
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/users', usersRoutes);
 app.use('/api/v1/dev', devRoutes);
+app.use('/api/v1/businesses', businessesRoutes);
+app.use('/api/v1/businesses/:businessId/services', servicesRoutes);
+app.use('/api/v1/businesses/:businessId/members', membershipsRoutes);
+app.use('/api/v1/businesses/:businessId/audit', auditRoutes);
+app.post('/api/v1/invitations/:token/accept', authenticate, membershipsController.accept);
 
 // ── 404 & Error Handler ──
 app.use('/api', notFoundHandler);
