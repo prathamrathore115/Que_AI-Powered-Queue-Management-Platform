@@ -48,6 +48,8 @@ import BusinessSettingsPage from '@/pages/business/BusinessSettingsPage';
 import BusinessAuditPage from '@/pages/business/BusinessAuditPage';
 import BusinessQueueConsolePage from '@/pages/business/BusinessQueueConsolePage';
 import BusinessAppointmentsPage from '@/pages/business/BusinessAppointmentsPage';
+import BusinessAnalyticsPage from '@/pages/business/BusinessAnalyticsPage';
+import BusinessReviewsPage from '@/pages/business/BusinessReviewsPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -148,21 +150,9 @@ function App() {
               <Route path="settings" element={<BusinessSettingsPage />} />
               <Route path="audit" element={<BusinessAuditPage />} />
               <Route path="appointments" element={<BusinessAppointmentsPage />} />
-              <Route
-                path="analytics"
-                element={
-                  <div className="space-y-4">
-                    <h1 className="text-2xl font-bold">Analytics & Reports</h1>
-                    <p className="text-sm text-[hsl(var(--muted-foreground))]">
-                      Wait times, throughput metrics, peak hours, and staff performance. Arriving in Milestone 8.
-                    </p>
-                  </div>
-                }
-              />
+              <Route path="analytics" element={<BusinessAnalyticsPage />} />
+              <Route path="reviews" element={<BusinessReviewsPage />} />
             </Route>
-
-            {/* Redirect /search to landing hero search or placeholder */}
-            <Route path="/search" element={<Navigate to="/" replace />} />
 
             {/* ── Catch-All 404 ── */}
             <Route path="*" element={<NotFoundPage />} />

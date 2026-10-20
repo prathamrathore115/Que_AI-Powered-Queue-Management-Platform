@@ -3,7 +3,7 @@ import { Link, Outlet, useNavigate, useLocation, useParams } from 'react-router-
 import {
   LayoutDashboard, Users, Calendar, Scissors, UserCheck,
   Settings, ShieldAlert, LogOut, Menu, X, ArrowLeft,
-  ChevronDown, Building2, Plus
+  ChevronDown, Building2, Plus, BarChart3, Star
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/Avatar';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
@@ -54,6 +54,8 @@ export default function BusinessShell() {
     { label: 'Appointments', path: `${basePath}/appointments`, icon: Calendar },
     { label: 'Services', path: `${basePath}/services`, icon: Scissors },
     { label: 'Staff & Team', path: `${basePath}/staff`, icon: UserCheck },
+    { label: 'Analytics', path: `${basePath}/analytics`, icon: BarChart3 },
+    { label: 'Reviews', path: `${basePath}/reviews`, icon: Star },
     { label: 'Settings', path: `${basePath}/settings`, icon: Settings },
     { label: 'Audit Log', path: `${basePath}/audit`, icon: ShieldAlert },
   ];

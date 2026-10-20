@@ -126,6 +126,15 @@ const queueEntrySchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    predictionUpdatedAt: {
+      type: Date,
+      default: null,
+    },
+    predictionSource: {
+      type: String,
+      enum: ['model', 'baseline'],
+      default: 'baseline',
+    },
     isDemo: {
       type: Boolean,
       default: false,

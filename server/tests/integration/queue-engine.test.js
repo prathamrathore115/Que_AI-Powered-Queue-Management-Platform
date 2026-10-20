@@ -120,6 +120,14 @@ describe('Core Queue Engine (Milestone 4)', () => {
       }
       return Promise.resolve(null);
     });
+
+    const createMockQuery = (arr) => ({
+      select: () => createMockQuery(arr),
+      limit: () => createMockQuery(arr),
+      lean: async () => arr,
+      then: (resolve, reject) => Promise.resolve(arr).then(resolve, reject),
+    });
+    vi.spyOn(QueueEntry, 'find').mockImplementation(() => createMockQuery([]));
   });
 
   describe('Queue Lifecycle & Atomic Ticket Numbering', () => {

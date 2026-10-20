@@ -5,6 +5,7 @@ import AuditLog from '../../models/AuditLog.js';
 import { BadRequestError, NotFoundError } from '../../utils/errors.js';
 import { broadcastToRoom } from '../../realtime/socket.js';
 import { notificationsService } from '../notifications/notifications.service.js';
+import { waitEstimatorService } from '../../services/estimation/wait-estimator.service.js';
 
 export const queuesService = {
   /**
@@ -283,9 +284,15 @@ export const queuesService = {
     const nextSeq = updatedQueue.currentSequence;
     const ticketNumber = `${updatedQueue.prefix}${String(nextSeq).padStart(3, '0')}`;
 
-    // Estimated wait time based on people ahead
+    // Estimated wait time based on people ahead and wait estimator pipeline
     const peopleAhead = await QueueEntry.countDocuments({ queueId: queue._id, status: 'waiting' });
-    const estimatedWaitMinutes = peopleAhead * (updatedQueue.averageServiceMinutes || 15);
+    const estimation = await waitEstimatorService.estimateWaitTime({
+      queueId: queue._id,
+      businessId: queue.businessId,
+      serviceId: serviceId || queue.serviceId || null,
+      peopleAhead,
+      queueAverageServiceMinutes: updatedQueue.averageServiceMinutes || 15,
+    });
 
     const entry = await QueueEntry.create({
       queueId: queue._id,
@@ -303,8 +310,17 @@ export const queuesService = {
       priority,
       status: 'waiting',
       joinedAt: new Date(),
-      estimatedWaitMinutes,
+      estimatedWaitMinutes: estimation.estimatedWaitMinutes,
+      predictionUpdatedAt: new Date(),
+      predictionSource: estimation.source,
     });
+
+    // Asynchronously log prediction for ML accuracy evaluation
+    waitEstimatorService.logPrediction({
+      queueEntryId: entry._id,
+      businessId: queue.businessId,
+      predictionData: estimation,
+    }).catch(() => {});
 
     broadcastToRoom(
       [`queue:${queue._id}:public`, `business:${queue.businessId}:ops`],
@@ -467,6 +483,15 @@ export const queuesService = {
         }
         entry.status = 'completed';
         entry.completedAt = now;
+
+        // Record actual wait in PredictionLog
+        if (entry.calledAt && entry.joinedAt) {
+          waitEstimatorService.recordActualWait({
+            queueEntryId: entry._id,
+            calledAt: entry.calledAt,
+            joinedAt: entry.joinedAt,
+          }).catch(() => {});
+        }
         break;
       }
 
