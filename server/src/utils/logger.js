@@ -1,4 +1,4 @@
-import env from './env.js';
+import env from '../config/env.js';
 
 const LOG_LEVELS = { debug: 0, info: 1, warn: 2, error: 3 };
 const currentLevel = LOG_LEVELS[env.LOG_LEVEL] ?? LOG_LEVELS.debug;
