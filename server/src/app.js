@@ -1,0 +1,86 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import rateLimit from 'express-rate-limit';
+import env from './config/env.js';
+import { requestId, requestLogger, errorHandler, notFoundHandler } from './middleware/common.js';
+import { getConnectionStatus } from './config/database.js';
+
+const app = express();
+
+// ── Security Headers ──
+app.use(helmet({
+  contentSecurityPolicy: env.NODE_ENV === 'production' ? undefined : false,
+  crossOriginEmbedderPolicy: false,
+}));
+
+// ── CORS ──
+app.use(cors({
+  origin: env.CLIENT_ORIGIN.split(',').map(o => o.trim()),
+  credentials: true,
+  methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Request-Id', 'X-Idempotency-Key'],
+}));
+
+// ── Body Parsing ──
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+app.use(cookieParser());
+
+// ── Request ID & Logging ──
+app.use(requestId);
+app.use(requestLogger);
+
+// ── Global Rate Limit ──
+app.use(rateLimit({
+  windowMs: env.RATE_LIMIT_WINDOW_MS,
+  max: env.RATE_LIMIT_MAX,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: 'RATE_LIMITED',
+      message: 'Too many requests. Please try again later.',
+    },
+  },
+}));
+
+// ── Health Check ──
+app.get('/api/v1/health', (req, res) => {
+  const db = getConnectionStatus();
+  res.json({
+    success: true,
+    data: {
+      status: 'ok',
+      timestamp: new Date().toISOString(),
+      environment: env.NODE_ENV,
+      database: {
+        connected: db.isConnected,
+        readyState: db.readyState,
+      },
+    },
+  });
+});
+
+app.get('/api/v1/ready', (req, res) => {
+  const db = getConnectionStatus();
+  if (!db.isConnected) {
+    return res.status(503).json({
+      success: false,
+      error: { code: 'NOT_READY', message: 'Database not connected' },
+    });
+  }
+  res.json({ success: true, data: { status: 'ready' } });
+});
+
+// ── API Routes (will be added per module) ──
+// import authRoutes from './modules/auth/auth.routes.js';
+// app.use('/api/v1/auth', authRoutes);
+
+// ── 404 & Error Handler ──
+app.use('/api', notFoundHandler);
+app.use(errorHandler);
+
+export default app;
