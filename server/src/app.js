@@ -20,6 +20,7 @@ import appointmentsRoutes from './modules/appointments/appointments.routes.js';
 import discoveryRoutes from './modules/discovery/discovery.routes.js';
 import analyticsRoutes from './modules/analytics/analytics.routes.js';
 import reviewsRoutes from './modules/reviews/reviews.routes.js';
+import adminRoutes from './modules/admin/admin.routes.js';
 import { membershipsController } from './modules/memberships/memberships.controller.js';
 import { authenticate } from './middleware/authenticate.js';
 
@@ -108,6 +109,7 @@ app.use('/api/v1', queuesRoutes);
 app.use('/api/v1', appointmentsRoutes);
 app.use('/api/v1', discoveryRoutes);
 app.use('/api/v1/notifications', notificationsRoutes);
+app.use('/api/v1/admin', adminRoutes);
 app.post('/api/v1/invitations/:token/accept', authenticate, membershipsController.accept);
 
 // ── 404 & Error Handler ──

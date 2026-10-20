@@ -1,0 +1,92 @@
+version: '3.8'
+
+services:
+  # ── MongoDB Database ──
+  mongodb:
+    image: mongo:7.0
+    container_name: que-mongodb
+    restart: unless-stopped
+    ports:
+      - '27017:27017'
+    environment:
+      MONGO_INITDB_DATABASE: que
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - que-network
+    healthcheck:
+      test: ['CMD', 'mongosh', '--eval', 'db.adminCommand("ping")']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── ML Wait Time Estimation Service ──
+  ml-service:
+    build:
+      context: ./ml-service
+      dockerfile: Dockerfile
+    container_name: que-ml-service
+    restart: unless-stopped
+    ports:
+      - '8000:8000'
+    environment:
+      - PORT=8000
+    networks:
+      - que-network
+    healthcheck:
+      test: ['CMD', 'python', '-c', 'import urllib.request; urllib.request.urlopen("http://localhost:8000/health")']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ── Node.js Express Backend API ──
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: que-server
+    restart: unless-stopped
+    ports:
+      - '5000:5000'
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      MONGODB_URI: mongodb://mongodb:27017/que
+      CLIENT_ORIGIN: http://localhost:80,http://localhost:5173
+      ML_SERVICE_URL: http://ml-service:8000
+      JWT_ACCESS_SECRET: production_jwt_access_secret_change_me_in_env_32_chars
+      JWT_REFRESH_SECRET: production_jwt_refresh_secret_change_me_in_env_32_chars
+      ACCESS_TOKEN_LIFETIME: 15m
+      REFRESH_TOKEN_LIFETIME: 7d
+      RATE_LIMIT_WINDOW_MS: 900000
+      RATE_LIMIT_MAX: 100
+      COOKIE_SECURE: 'false'
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      ml-service:
+        condition: service_healthy
+    networks:
+      - que-network
+
+  # ── Frontend Web Client (React + Nginx) ──
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: que-client
+    restart: unless-stopped
+    ports:
+      - '80:80'
+    depends_on:
+      - server
+    networks:
+      - que-network
+
+networks:
+  que-network:
+    driver: bridge
+
+volumes:
+  mongo_data:
+    driver: local

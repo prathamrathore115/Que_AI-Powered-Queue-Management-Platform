@@ -222,9 +222,22 @@ export default function TicketTrackerPage() {
 
       {/* Main Content Area */}
       <main className="max-w-md w-full mx-auto px-4 py-8 flex-1 flex flex-col justify-center space-y-6">
+        {/* Hidden Accessible Live Announcements for Assistive Tech */}
+        <div className="sr-only" aria-live="assertive" aria-atomic="true">
+          {isCalled && `Alert: Your ticket ${ticket.ticketNumber} has been called! Please proceed to ${ticket.assignedCounter || 'the counter'}.`}
+          {isServing && `Status update: You are now being served at ${ticket.assignedCounter || 'the counter'}.`}
+        </div>
+        <div className="sr-only" aria-live="polite" aria-atomic="true">
+          {isWaiting && `Queue update: You have ${metrics?.peopleAhead ?? 0} people ahead of you. Estimated wait is ${metrics?.estimatedWaitMinutes ?? 0} minutes.`}
+        </div>
+
         {/* Called Flash Alert Banner */}
         {isCalled && (
-          <div className="p-4 rounded-2xl bg-amber-500/15 border-2 border-amber-500/50 text-amber-900 dark:text-amber-200 animate-pulse text-center space-y-1 shadow-lg">
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="p-4 rounded-2xl bg-amber-500/15 border-2 border-amber-500/50 text-amber-900 dark:text-amber-200 animate-pulse text-center space-y-1 shadow-lg"
+          >
             <div className="flex items-center justify-center gap-2 text-base font-black">
               <BellRing size={20} className="animate-bounce" />
               <span>YOUR TICKET HAS BEEN CALLED!</span>
@@ -240,7 +253,11 @@ export default function TicketTrackerPage() {
 
         {/* Serving Alert Banner */}
         {isServing && (
-          <div className="p-4 rounded-2xl bg-emerald-500/15 border-2 border-emerald-500/50 text-emerald-900 dark:text-emerald-200 text-center space-y-1">
+          <div
+            role="status"
+            aria-live="polite"
+            className="p-4 rounded-2xl bg-emerald-500/15 border-2 border-emerald-500/50 text-emerald-900 dark:text-emerald-200 text-center space-y-1"
+          >
             <div className="flex items-center justify-center gap-2 text-base font-black">
               <CheckCircle2 size={20} />
               <span>NOW SERVING</span>

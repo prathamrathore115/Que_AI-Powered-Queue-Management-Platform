@@ -1,0 +1,19 @@
+{
+  "short_name": "Que",
+  "name": "Que — AI-Powered Queue Management Platform",
+  "description": "Know your turn before you arrive with virtual queues and appointments",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "/",
+  "background_color": "#090d16",
+  "theme_color": "#0284c7",
+  "display": "standalone",
+  "orientation": "portrait",
+  "categories": ["utilities", "productivity", "business"]
+}

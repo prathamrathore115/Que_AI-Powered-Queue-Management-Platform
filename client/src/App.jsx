@@ -27,6 +27,7 @@ import ComponentGallery from '@/pages/gallery/ComponentGallery';
 // Layout Shells & Guards
 import CustomerShell from '@/components/layout/CustomerShell';
 import BusinessShell from '@/components/layout/BusinessShell';
+import AdminShell from '@/components/layout/AdminShell';
 import { ProtectedRoute } from '@/components/layout/ProtectedRoute';
 
 // Customer Pages
@@ -50,6 +51,13 @@ import BusinessQueueConsolePage from '@/pages/business/BusinessQueueConsolePage'
 import BusinessAppointmentsPage from '@/pages/business/BusinessAppointmentsPage';
 import BusinessAnalyticsPage from '@/pages/business/BusinessAnalyticsPage';
 import BusinessReviewsPage from '@/pages/business/BusinessReviewsPage';
+
+// Admin Pages
+import AdminDashboardPage from '@/pages/admin/AdminDashboardPage';
+import AdminBusinessesPage from '@/pages/admin/AdminBusinessesPage';
+import AdminUsersPage from '@/pages/admin/AdminUsersPage';
+import AdminModerationPage from '@/pages/admin/AdminModerationPage';
+import AdminAuditPage from '@/pages/admin/AdminAuditPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -152,6 +160,22 @@ function App() {
               <Route path="appointments" element={<BusinessAppointmentsPage />} />
               <Route path="analytics" element={<BusinessAnalyticsPage />} />
               <Route path="reviews" element={<BusinessReviewsPage />} />
+            </Route>
+
+            {/* ── Admin Control Center (Milestone 9) ── */}
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminShell />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<AdminDashboardPage />} />
+              <Route path="businesses" element={<AdminBusinessesPage />} />
+              <Route path="users" element={<AdminUsersPage />} />
+              <Route path="moderation" element={<AdminModerationPage />} />
+              <Route path="audit" element={<AdminAuditPage />} />
             </Route>
 
             {/* ── Catch-All 404 ── */}
