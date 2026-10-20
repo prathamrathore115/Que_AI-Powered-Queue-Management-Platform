@@ -21,6 +21,13 @@ export class ValidationError extends AppError {
   }
 }
 
+export class BadRequestError extends AppError {
+  constructor(message = 'Bad request') {
+    super(message, 400, 'BAD_REQUEST');
+    this.name = 'BadRequestError';
+  }
+}
+
 export class AuthenticationError extends AppError {
   constructor(message = 'Authentication required') {
     super(message, 401, 'UNAUTHENTICATED');

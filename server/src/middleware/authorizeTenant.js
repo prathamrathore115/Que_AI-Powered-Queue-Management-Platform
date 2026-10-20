@@ -10,7 +10,25 @@ import { NotFoundError, ForbiddenError, ValidationError } from '../utils/errors.
 export function authorizeTenant(requiredPermission = null) {
   return async (req, res, next) => {
     try {
-      const businessId = req.params.businessId || req.body?.businessId || req.query?.businessId;
+      let businessId = req.params.businessId || req.body?.businessId || req.query?.businessId;
+
+      if (!businessId && req.params.queueId) {
+        const Queue = (await import('../models/Queue.js')).default;
+        const queue = await Queue.findById(req.params.queueId);
+        if (queue) {
+          businessId = queue.businessId.toString();
+          req.queue = queue;
+        }
+      }
+
+      if (!businessId && req.params.entryId) {
+        const QueueEntry = (await import('../models/QueueEntry.js')).default;
+        const entry = await QueueEntry.findById(req.params.entryId);
+        if (entry) {
+          businessId = entry.businessId.toString();
+          req.queueEntry = entry;
+        }
+      }
 
       if (!businessId) {
         return next(new ValidationError('Business ID is required for this operation'));

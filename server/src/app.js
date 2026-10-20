@@ -14,6 +14,7 @@ import businessesRoutes from './modules/businesses/businesses.routes.js';
 import servicesRoutes from './modules/services/services.routes.js';
 import membershipsRoutes from './modules/memberships/memberships.routes.js';
 import auditRoutes from './modules/audit/audit.routes.js';
+import queuesRoutes from './modules/queues/queues.routes.js';
 import { membershipsController } from './modules/memberships/memberships.controller.js';
 import { authenticate } from './middleware/authenticate.js';
 
@@ -96,6 +97,7 @@ app.use('/api/v1/businesses', businessesRoutes);
 app.use('/api/v1/businesses/:businessId/services', servicesRoutes);
 app.use('/api/v1/businesses/:businessId/members', membershipsRoutes);
 app.use('/api/v1/businesses/:businessId/audit', auditRoutes);
+app.use('/api/v1', queuesRoutes);
 app.post('/api/v1/invitations/:token/accept', authenticate, membershipsController.accept);
 
 // ── 404 & Error Handler ──

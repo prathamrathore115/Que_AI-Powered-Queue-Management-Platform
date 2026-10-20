@@ -7,6 +7,8 @@ import { useAuthStore } from '@/stores/authStore';
 // Public & Landing
 import LandingPage from '@/pages/landing/LandingPage';
 import NotFoundPage from '@/pages/NotFoundPage';
+import TicketTrackerPage from '@/pages/tracker/TicketTrackerPage';
+import QueueDisplayPage from '@/pages/display/QueueDisplayPage';
 
 // Auth Pages
 import LoginPage from '@/pages/auth/LoginPage';
@@ -28,6 +30,7 @@ import { ProtectedRoute } from '@/components/layout/ProtectedRoute';
 // Customer Pages
 import CustomerHomePage from '@/pages/customer/CustomerHomePage';
 import ProfilePage from '@/pages/customer/ProfilePage';
+import CustomerTicketsPage from '@/pages/customer/CustomerTicketsPage';
 
 // Business Pages
 import BusinessSelectorPage from '@/pages/business/BusinessSelectorPage';
@@ -37,6 +40,7 @@ import BusinessServicesPage from '@/pages/business/BusinessServicesPage';
 import BusinessStaffPage from '@/pages/business/BusinessStaffPage';
 import BusinessSettingsPage from '@/pages/business/BusinessSettingsPage';
 import BusinessAuditPage from '@/pages/business/BusinessAuditPage';
+import BusinessQueueConsolePage from '@/pages/business/BusinessQueueConsolePage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -68,6 +72,8 @@ function App() {
             <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
             <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
             <Route path="/invite/:token" element={<AcceptInvitationPage />} />
+            <Route path="/tracker/:trackerToken" element={<TicketTrackerPage />} />
+            <Route path="/display/:queueId" element={<QueueDisplayPage />} />
 
             {/* ── Development Routes ── */}
             <Route path="/dev/mailbox" element={<DevMailboxPage />} />
@@ -84,17 +90,7 @@ function App() {
             >
               <Route index element={<CustomerHomePage />} />
               <Route path="profile" element={<ProfilePage />} />
-              <Route
-                path="tickets"
-                element={
-                  <div className="max-w-7xl mx-auto px-4 py-8">
-                    <h2 className="text-2xl font-bold mb-4">My Tickets</h2>
-                    <p className="text-sm text-[hsl(var(--muted-foreground))]">
-                      Active tickets & history will appear here. Full queue interaction in M4.
-                    </p>
-                  </div>
-                }
-              />
+              <Route path="tickets" element={<CustomerTicketsPage />} />
               <Route
                 path="bookings"
                 element={
@@ -166,21 +162,11 @@ function App() {
               }
             >
               <Route index element={<BusinessOverviewPage />} />
+              <Route path="queues" element={<BusinessQueueConsolePage />} />
               <Route path="services" element={<BusinessServicesPage />} />
               <Route path="staff" element={<BusinessStaffPage />} />
               <Route path="settings" element={<BusinessSettingsPage />} />
               <Route path="audit" element={<BusinessAuditPage />} />
-              <Route
-                path="queues"
-                element={
-                  <div className="space-y-4">
-                    <h1 className="text-2xl font-bold">Queues & Operating Console</h1>
-                    <p className="text-sm text-[hsl(var(--muted-foreground))]">
-                      Virtual queue configuration, counter routing, ticket calling, and walk-in controls. Arriving in Milestone 4.
-                    </p>
-                  </div>
-                }
-              />
               <Route
                 path="appointments"
                 element={
