@@ -10,6 +10,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { Badge } from '@/components/ui/Badge';
 import { DotLine } from '@/components/ui/DotLine';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { useSocket } from '@/hooks/useSocket';
 import api from '@/lib/api';
 
 export default function TicketTrackerPage() {
@@ -20,6 +21,7 @@ export default function TicketTrackerPage() {
   const [cancelling, setCancelling] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
 
+  const { isConnected, joinTicketRoom, leaveTicketRoom, on } = useSocket();
   const prevStatusRef = useRef(null);
 
   const playChime = useCallback(() => {
@@ -66,9 +68,64 @@ export default function TicketTrackerPage() {
     }
   }, [trackerToken, playChime]);
 
+  // Real-time socket room subscription
+  useEffect(() => {
+    if (!trackerToken) return;
+    joinTicketRoom(trackerToken);
+
+    const unsubCalled = on('ticket:called', (payload) => {
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          ticket: {
+            ...prev.ticket,
+            status: 'called',
+            assignedCounter:
+              payload.assignedCounter || payload.counterName || prev.ticket.assignedCounter,
+          },
+        };
+      });
+      playChime();
+      fetchTrackerData();
+    });
+
+    const unsubServing = on('ticket:serving', () => {
+      fetchTrackerData();
+    });
+
+    const unsubCompleted = on('ticket:completed', () => {
+      fetchTrackerData();
+    });
+
+    const unsubCancelled = on('ticket:cancelled', () => {
+      fetchTrackerData();
+    });
+
+    const unsubNoShow = on('ticket:no_show', () => {
+      fetchTrackerData();
+    });
+
+    const unsubRecalled = on('ticket:recalled', () => {
+      playChime();
+      fetchTrackerData();
+    });
+
+    return () => {
+      leaveTicketRoom(trackerToken);
+      unsubCalled();
+      unsubServing();
+      unsubCompleted();
+      unsubCancelled();
+      unsubNoShow();
+      unsubRecalled();
+    };
+  }, [trackerToken, joinTicketRoom, leaveTicketRoom, on, playChime, fetchTrackerData]);
+
   useEffect(() => {
     fetchTrackerData();
-    const interval = setInterval(fetchTrackerData, 4000);
+    // Fallback polling interval: 8s
+    const interval = setInterval(fetchTrackerData, 8000);
     return () => clearInterval(interval);
   }, [fetchTrackerData]);
 
@@ -141,6 +198,17 @@ export default function TicketTrackerPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {isConnected ? (
+            <span className="inline-flex items-center gap-1.5 text-[10px] text-emerald-600 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              Live
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-[10px] text-amber-600 dark:text-amber-400 font-medium px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+              Syncing
+            </span>
+          )}
           <button
             onClick={() => setSoundEnabled(!soundEnabled)}
             className="p-1.5 rounded-lg border border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]"

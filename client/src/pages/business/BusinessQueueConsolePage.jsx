@@ -18,10 +18,12 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/Dialog';
+import { useSocket } from '@/hooks/useSocket';
 import api from '@/lib/api';
 
 export default function BusinessQueueConsolePage() {
   const { businessId } = useParams();
+  const { isConnected, joinBusinessRoom, leaveBusinessRoom, on } = useSocket();
 
   const [queues, setQueues] = useState([]);
   const [selectedQueueId, setSelectedQueueId] = useState(null);
@@ -106,9 +108,68 @@ export default function BusinessQueueConsolePage() {
     fetchQueues();
   }, [fetchQueues]);
 
+  // Real-time socket room subscription for business operations
+  useEffect(() => {
+    if (!businessId) return;
+    joinBusinessRoom(businessId);
+
+    const unsubIssued = on('queue:ticket_issued', (payload) => {
+      fetchQueues();
+      if (!payload?.queueId || payload.queueId === selectedQueueId) {
+        fetchEntries();
+      }
+    });
+
+    const unsubCalled = on('ticket:called', () => {
+      fetchEntries();
+      fetchQueues();
+    });
+
+    const unsubServing = on('ticket:serving', () => {
+      fetchEntries();
+    });
+
+    const unsubCompleted = on('ticket:completed', () => {
+      fetchEntries();
+      fetchQueues();
+    });
+
+    const unsubCancelled = on('ticket:cancelled', () => {
+      fetchEntries();
+      fetchQueues();
+    });
+
+    const unsubNoShow = on('ticket:no_show', () => {
+      fetchEntries();
+      fetchQueues();
+    });
+
+    const unsubRecalled = on('ticket:recalled', () => {
+      fetchEntries();
+    });
+
+    const unsubStatus = on('queue:status_changed', () => {
+      fetchQueues();
+      fetchEntries();
+    });
+
+    return () => {
+      leaveBusinessRoom(businessId);
+      unsubIssued();
+      unsubCalled();
+      unsubServing();
+      unsubCompleted();
+      unsubCancelled();
+      unsubNoShow();
+      unsubRecalled();
+      unsubStatus();
+    };
+  }, [businessId, selectedQueueId, joinBusinessRoom, leaveBusinessRoom, on, fetchQueues, fetchEntries]);
+
   useEffect(() => {
     fetchEntries();
-    const interval = setInterval(fetchEntries, 5000);
+    // Fallback polling interval: 10s
+    const interval = setInterval(fetchEntries, 10000);
     return () => clearInterval(interval);
   }, [fetchEntries]);
 
@@ -241,6 +302,17 @@ export default function BusinessQueueConsolePage() {
               >
                 {selectedQueue.status}
               </Badge>
+            )}
+            {isConnected ? (
+              <span className="inline-flex items-center gap-1.5 text-[10px] text-emerald-600 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Live Ops
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-[10px] text-amber-600 dark:text-amber-400 font-medium px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                Reconnecting...
+              </span>
             )}
           </div>
         </div>

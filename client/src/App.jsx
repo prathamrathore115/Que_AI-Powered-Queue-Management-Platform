@@ -31,6 +31,7 @@ import { ProtectedRoute } from '@/components/layout/ProtectedRoute';
 import CustomerHomePage from '@/pages/customer/CustomerHomePage';
 import ProfilePage from '@/pages/customer/ProfilePage';
 import CustomerTicketsPage from '@/pages/customer/CustomerTicketsPage';
+import CustomerNotificationsPage from '@/pages/customer/CustomerNotificationsPage';
 
 // Business Pages
 import BusinessSelectorPage from '@/pages/business/BusinessSelectorPage';
@@ -113,17 +114,7 @@ function App() {
                   </div>
                 }
               />
-              <Route
-                path="notifications"
-                element={
-                  <div className="max-w-7xl mx-auto px-4 py-8">
-                    <h2 className="text-2xl font-bold mb-4">Notification Center</h2>
-                    <p className="text-sm text-[hsl(var(--muted-foreground))]">
-                      Real-time alerts and ticket status notifications.
-                    </p>
-                  </div>
-                }
-              />
+              <Route path="notifications" element={<CustomerNotificationsPage />} />
             </Route>
 
             {/* ── Business Portal Selector & Onboarding ── */}

@@ -3,6 +3,8 @@ import QueueEntry from '../../models/QueueEntry.js';
 import Business from '../../models/Business.js';
 import AuditLog from '../../models/AuditLog.js';
 import { BadRequestError, NotFoundError } from '../../utils/errors.js';
+import { broadcastToRoom } from '../../realtime/socket.js';
+import { notificationsService } from '../notifications/notifications.service.js';
 
 export const queuesService = {
   /**
@@ -171,6 +173,17 @@ export const queuesService = {
       });
     }
 
+    if (updates.status) {
+      broadcastToRoom(
+        [`queue:${queue._id}:public`, `business:${queue.businessId}:ops`],
+        'queue:status_changed',
+        {
+          queueId: queue._id.toString(),
+          status: queue.status,
+        }
+      );
+    }
+
     return queue;
   },
 
@@ -293,6 +306,28 @@ export const queuesService = {
       estimatedWaitMinutes,
     });
 
+    broadcastToRoom(
+      [`queue:${queue._id}:public`, `business:${queue.businessId}:ops`],
+      'queue:ticket_issued',
+      {
+        ticket: entry.toJSON ? entry.toJSON() : entry,
+        queueId: queue._id.toString(),
+        peopleAhead,
+      }
+    );
+
+    if (userId) {
+      notificationsService.sendNotification({
+        userId,
+        businessId: queue.businessId,
+        ticketId: entry._id,
+        title: 'Queue Ticket Issued',
+        message: `You joined ${queue.name}. Your ticket number is #${ticketNumber}.`,
+        type: 'position_update',
+        metadata: { ticketNumber, trackerToken: entry.trackerToken },
+      }).catch(() => {});
+    }
+
     return entry;
   },
 
@@ -361,6 +396,33 @@ export const queuesService = {
 
     if (!nextTicket) {
       return null;
+    }
+
+    broadcastToRoom(
+      [
+        `ticket:${nextTicket._id}`,
+        `ticket:${nextTicket.trackerToken}`,
+        `queue:${queueId}:public`,
+        `business:${queue.businessId}:ops`,
+      ],
+      'ticket:called',
+      {
+        ticket: nextTicket.toJSON ? nextTicket.toJSON() : nextTicket,
+        assignedCounter: counterName,
+      }
+    );
+
+    if (nextTicket.userId) {
+      notificationsService.sendNotification({
+        userId: nextTicket.userId,
+        businessId: queue.businessId,
+        ticketId: nextTicket._id,
+        title: 'Your Turn! Ticket Called',
+        message: `Ticket #${nextTicket.ticketNumber}: Please proceed to ${counterName}.`,
+        type: 'ticket_called',
+        metadata: { counterName, ticketNumber: nextTicket.ticketNumber },
+        sendEmailAlert: true,
+      }).catch(() => {});
     }
 
     return nextTicket;
@@ -454,6 +516,35 @@ export const queuesService = {
     }
 
     await entry.save();
+
+    const eventName = `ticket:${action === 'call' ? 'called' : action === 'serve' ? 'serving' : action === 'complete' ? 'completed' : action === 'no-show' ? 'no_show' : action === 'recall' ? 'recalled' : action}`;
+    broadcastToRoom(
+      [
+        `ticket:${entry._id}`,
+        `ticket:${entry.trackerToken}`,
+        `queue:${entry.queueId}:public`,
+        `business:${entry.businessId}:ops`,
+      ],
+      eventName,
+      {
+        ticket: entry.toJSON ? entry.toJSON() : entry,
+        action,
+        counterName: entry.assignedCounter,
+      }
+    );
+
+    if (action === 'call' && entry.userId) {
+      notificationsService.sendNotification({
+        userId: entry.userId,
+        businessId: entry.businessId,
+        ticketId: entry._id,
+        title: 'Your Turn! Ticket Called',
+        message: `Ticket #${entry.ticketNumber}: Please proceed to ${entry.assignedCounter || counterName || 'service counter'}.`,
+        type: 'ticket_called',
+        metadata: { counterName: entry.assignedCounter || counterName, ticketNumber: entry.ticketNumber },
+        sendEmailAlert: true,
+      }).catch(() => {});
+    }
 
     return entry;
   },

@@ -2,8 +2,9 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   Clock, BellRing, Sparkles, Volume2,
-  VolumeX, Loader2
+  VolumeX, Loader2, Radio
 } from 'lucide-react';
+import { useSocket } from '@/hooks/useSocket';
 import api from '@/lib/api';
 
 export default function QueueDisplayPage() {
@@ -13,6 +14,7 @@ export default function QueueDisplayPage() {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [soundEnabled, setSoundEnabled] = useState(true);
 
+  const { isConnected, joinQueueRoom, leaveQueueRoom, on } = useSocket();
   const prevCalledTicketsRef = useRef([]);
 
   // Digital clock tick
@@ -68,9 +70,56 @@ export default function QueueDisplayPage() {
     }
   }, [queueId, playChime]);
 
+  // Real-time socket subscription for queue display kiosk
+  useEffect(() => {
+    if (!queueId) return;
+    joinQueueRoom(queueId);
+
+    const unsubCalled = on('ticket:called', () => {
+      playChime();
+      fetchDisplay();
+    });
+
+    const unsubIssued = on('queue:ticket_issued', () => {
+      fetchDisplay();
+    });
+
+    const unsubServing = on('ticket:serving', () => {
+      fetchDisplay();
+    });
+
+    const unsubCompleted = on('ticket:completed', () => {
+      fetchDisplay();
+    });
+
+    const unsubCancelled = on('ticket:cancelled', () => {
+      fetchDisplay();
+    });
+
+    const unsubNoShow = on('ticket:no_show', () => {
+      fetchDisplay();
+    });
+
+    const unsubStatus = on('queue:status_changed', () => {
+      fetchDisplay();
+    });
+
+    return () => {
+      leaveQueueRoom(queueId);
+      unsubCalled();
+      unsubIssued();
+      unsubServing();
+      unsubCompleted();
+      unsubCancelled();
+      unsubNoShow();
+      unsubStatus();
+    };
+  }, [queueId, joinQueueRoom, leaveQueueRoom, on, playChime, fetchDisplay]);
+
   useEffect(() => {
     fetchDisplay();
-    const interval = setInterval(fetchDisplay, 3000);
+    // Fallback polling interval: 8s
+    const interval = setInterval(fetchDisplay, 8000);
     return () => clearInterval(interval);
   }, [fetchDisplay]);
 
@@ -105,7 +154,19 @@ export default function QueueDisplayPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-8">
+        <div className="flex items-center gap-6">
+          {isConnected ? (
+            <span className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1.5 rounded-xl">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+              Live Connected
+            </span>
+          ) : (
+            <span className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-xl">
+              <span className="h-2 w-2 rounded-full bg-amber-400" />
+              Syncing...
+            </span>
+          )}
+
           <button
             onClick={() => setSoundEnabled(!soundEnabled)}
             className="p-2.5 rounded-xl border border-slate-700 bg-slate-800/80 text-slate-300 hover:text-white transition-colors"
