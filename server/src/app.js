@@ -17,6 +17,7 @@ import auditRoutes from './modules/audit/audit.routes.js';
 import queuesRoutes from './modules/queues/queues.routes.js';
 import notificationsRoutes from './modules/notifications/notifications.routes.js';
 import appointmentsRoutes from './modules/appointments/appointments.routes.js';
+import discoveryRoutes from './modules/discovery/discovery.routes.js';
 import { membershipsController } from './modules/memberships/memberships.controller.js';
 import { authenticate } from './middleware/authenticate.js';
 
@@ -101,6 +102,7 @@ app.use('/api/v1/businesses/:businessId/members', membershipsRoutes);
 app.use('/api/v1/businesses/:businessId/audit', auditRoutes);
 app.use('/api/v1', queuesRoutes);
 app.use('/api/v1', appointmentsRoutes);
+app.use('/api/v1', discoveryRoutes);
 app.use('/api/v1/notifications', notificationsRoutes);
 app.post('/api/v1/invitations/:token/accept', authenticate, membershipsController.accept);
 

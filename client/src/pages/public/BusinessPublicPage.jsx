@@ -1,0 +1,509 @@
+import { useState, useEffect, useCallback } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import {
+  MapPin, Phone, Mail, Clock, Calendar, Star,
+  Heart, Share2, Users, Check, ArrowRight,
+  Loader2, AlertCircle, Sparkles, Building2, ShieldCheck, Send
+} from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/Card';
+import { Badge } from '@/components/ui/Badge';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/Tabs';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/Dialog';
+import { Input } from '@/components/ui/Input';
+import { Label } from '@/components/ui/Label';
+import { useSocket } from '@/hooks/useSocket';
+import { useAuthStore } from '@/stores/authStore';
+import api from '@/lib/api';
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+export default function BusinessPublicPage() {
+  const { slug } = useParams();
+  const navigate = useNavigate();
+  const { user } = useAuthStore();
+  const { isConnected, joinQueueRoom, leaveQueueRoom, on } = useSocket();
+
+  const [business, setBusiness] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  // Join Queue Modal State
+  const [joinModalOpen, setJoinModalOpen] = useState(false);
+  const [selectedQueueId, setSelectedQueueId] = useState(null);
+  const [partySize, setPartySize] = useState(1);
+  const [notes, setNotes] = useState('');
+  const [joiningQueue, setJoiningQueue] = useState(false);
+
+  // Request to Join Modal (for unregistered places)
+  const [requestModalOpen, setRequestModalOpen] = useState(false);
+  const [requesterEmail, setRequesterEmail] = useState(user?.email || '');
+  const [requestSent, setRequestSent] = useState(false);
+
+  // Fetch Public Profile
+  const fetchProfile = useCallback(async () => {
+    if (!slug) return;
+    try {
+      const res = await api.get(`/discovery/businesses/${slug}`);
+      const data = res.data;
+      setBusiness(data);
+      if (data.queues?.length > 0 && !selectedQueueId) {
+        setSelectedQueueId(data.queues[0].id);
+      }
+    } catch (err) {
+      setError(err.message || 'Business profile not found');
+    } finally {
+      setLoading(false);
+    }
+  }, [slug, selectedQueueId]);
+
+  useEffect(() => {
+    fetchProfile();
+  }, [fetchProfile]);
+
+  // Real-time socket subscription for active queue updates
+  useEffect(() => {
+    if (!business?.queueStats?.primaryQueueId) return;
+    const qId = business.queueStats.primaryQueueId;
+    joinQueueRoom(qId);
+
+    const unsubIssued = on('queue:ticket_issued', () => {
+      fetchProfile();
+    });
+
+    const unsubCalled = on('ticket:called', () => {
+      fetchProfile();
+    });
+
+    const unsubStatus = on('queue:status_changed', () => {
+      fetchProfile();
+    });
+
+    return () => {
+      leaveQueueRoom(qId);
+      unsubIssued();
+      unsubCalled();
+      unsubStatus();
+    };
+  }, [business?.queueStats?.primaryQueueId, joinQueueRoom, leaveQueueRoom, on, fetchProfile]);
+
+  // Toggle Favorite
+  const handleToggleFavorite = async () => {
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+    try {
+      const res = await api.post(`/favorites/${business.id}`);
+      setBusiness((prev) => ({ ...prev, isFavorited: res.data?.isFavorited }));
+    } catch (err) {
+      console.error('Failed to toggle favorite', err);
+    }
+  };
+
+  // Share Profile Link
+  const handleShare = () => {
+    navigator.clipboard.writeText(window.location.href);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  };
+
+  // Submit Join Queue
+  const handleJoinQueue = async (e) => {
+    e.preventDefault();
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+    if (!selectedQueueId) return;
+
+    setJoiningQueue(true);
+    try {
+      const res = await api.post(`/queues/${selectedQueueId}/join`, {
+        partySize: Number(partySize) || 1,
+        notes,
+      });
+
+      if (res.data?.trackerToken) {
+        navigate(`/tracker/${res.data.trackerToken}`);
+      } else {
+        navigate('/app/tickets');
+      }
+    } catch (err) {
+      alert(err.message || 'Failed to join queue');
+    } finally {
+      setJoiningQueue(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[hsl(var(--background))] flex flex-col items-center justify-center p-4">
+        <Loader2 className="h-8 w-8 animate-spin text-[hsl(var(--primary))]" />
+        <p className="text-xs text-[hsl(var(--muted-foreground))] mt-2 font-mono">Loading business profile...</p>
+      </div>
+    );
+  }
+
+  if (error || !business) {
+    return (
+      <div className="min-h-screen bg-[hsl(var(--background))] flex flex-col items-center justify-center p-4 text-center">
+        <AlertCircle className="h-10 w-10 text-destructive mb-2" />
+        <h2 className="text-xl font-bold">Business Not Found</h2>
+        <p className="text-xs text-[hsl(var(--muted-foreground))] mt-1 max-w-sm">
+          {error || 'This business page could not be located or may have been deactivated.'}
+        </p>
+        <Link to="/search" className="mt-4">
+          <Button size="sm">Back to Search</Button>
+        </Link>
+      </div>
+    );
+  }
+
+  const isOnQue = business.isOnQue;
+  const isQueueOpen = business.queueStats?.isOpen;
+  const waitingCount = business.queueStats?.waitingCount || 0;
+  const todayDayIndex = new Date().getDay();
+
+  return (
+    <div className="min-h-screen bg-[hsl(var(--background))] text-[hsl(var(--foreground))] pb-20">
+      {/* ── Claim Banner (for unregistered places) ── */}
+      {!isOnQue && (
+        <div className="bg-sky-500/10 border-b border-sky-500/20 px-4 py-3 text-xs text-sky-700 dark:text-sky-300">
+          <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <ShieldCheck size={16} className="text-sky-500 shrink-0" />
+              <span>
+                Is this your business? Claim it to enable live virtual queueing and appointment booking for your customers.
+              </span>
+            </div>
+            <Link to="/biz/onboarding">
+              <Button size="sm" className="h-7 text-xs bg-sky-600 hover:bg-sky-700 text-white shrink-0">
+                Claim this business
+              </Button>
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* ── Hero Banner ── */}
+      <section className="bg-gradient-to-r from-sky-500/10 via-indigo-500/10 to-purple-500/10 border-b border-[hsl(var(--border))] py-10 px-4 sm:px-8">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              {isOnQue ? (
+                <Badge className="bg-sky-500 text-white font-mono text-xs uppercase font-bold tracking-wider">
+                  Verified on Que
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="font-mono text-xs uppercase text-[hsl(var(--muted-foreground))]">
+                  Public Listing
+                </Badge>
+              )}
+              <span className="text-xs font-semibold capitalize text-[hsl(var(--muted-foreground))]">
+                {business.category.replace('_', ' ')}
+              </span>
+              <span className="text-xs font-bold text-amber-500 flex items-center gap-1">
+                <Star size={13} className="fill-amber-500" />
+                {business.ratingAverage} ({business.ratingCount} reviews)
+              </span>
+            </div>
+
+            <h1 className="text-3xl sm:text-4xl font-black tracking-tight">{business.name}</h1>
+            <p className="text-xs text-[hsl(var(--muted-foreground))] flex items-center gap-1.5">
+              <MapPin size={13} /> {business.address?.street}, {business.address?.city}, {business.address?.state}
+            </p>
+          </div>
+
+          {/* Social / Action Buttons */}
+          <div className="flex items-center gap-2">
+            {isOnQue && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleToggleFavorite}
+                className={`gap-1.5 text-xs ${business.isFavorited ? 'text-rose-500 border-rose-500/40' : ''}`}
+              >
+                <Heart size={14} className={business.isFavorited ? 'fill-rose-500' : ''} />
+                {business.isFavorited ? 'Favorited' : 'Favorite'}
+              </Button>
+            )}
+
+            <Button variant="outline" size="sm" onClick={handleShare} className="gap-1.5 text-xs">
+              <Share2 size={14} />
+              {copied ? 'Link Copied!' : 'Share'}
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Main Content Area ── */}
+      <main className="max-w-6xl mx-auto px-4 sm:px-8 py-8 grid grid-cols-12 gap-8 items-start">
+        {/* Left Column: Details & Tabs (8 Cols on desktop) */}
+        <section className="col-span-12 lg:col-span-8 space-y-6">
+          <Tabs defaultValue="overview" className="w-full">
+            <TabsList className="grid w-full grid-cols-3 max-w-md">
+              <TabsTrigger value="overview">Overview</TabsTrigger>
+              <TabsTrigger value="services">Services</TabsTrigger>
+              <TabsTrigger value="hours">Hours</TabsTrigger>
+            </TabsList>
+
+            {/* Overview Tab */}
+            <TabsContent value="overview" className="space-y-4 pt-4">
+              <Card className="rounded-2xl border-[hsl(var(--border))]">
+                <CardHeader>
+                  <CardTitle className="text-lg">About {business.name}</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4 text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">
+                  <p>{business.description || 'Welcome to our practice. We look forward to serving you.'}</p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[hsl(var(--border))] text-xs">
+                    <div className="flex items-center gap-2">
+                      <Phone size={14} className="text-[hsl(var(--primary))]" />
+                      <span>{business.phone}</span>
+                    </div>
+                    {business.contactEmail && (
+                      <div className="flex items-center gap-2">
+                        <Mail size={14} className="text-[hsl(var(--primary))]" />
+                        <span>{business.contactEmail}</span>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-2">
+                      <Clock size={14} className="text-[hsl(var(--primary))]" />
+                      <span>Timezone: {business.timezone || 'Local'}</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {!isOnQue && business.providerAttribution && (
+                <div className="p-3 rounded-xl bg-[hsl(var(--muted)/0.3)] border border-[hsl(var(--border))] text-[11px] text-[hsl(var(--muted-foreground))]">
+                  Data source: {business.providerAttribution}
+                </div>
+              )}
+            </TabsContent>
+
+            {/* Services Tab */}
+            <TabsContent value="services" className="space-y-3 pt-4">
+              {business.services?.length === 0 ? (
+                <Card className="rounded-2xl border-dashed border-[hsl(var(--border))] p-8 text-center text-xs text-[hsl(var(--muted-foreground))]">
+                  No published services catalog available.
+                </Card>
+              ) : (
+                business.services?.map((s) => (
+                  <Card key={s.id} className="rounded-2xl border-[hsl(var(--border))]">
+                    <CardContent className="p-4 flex items-center justify-between gap-4">
+                      <div>
+                        <h4 className="font-bold text-sm">{s.name}</h4>
+                        {s.description && (
+                          <p className="text-xs text-[hsl(var(--muted-foreground))] mt-0.5">{s.description}</p>
+                        )}
+                        <div className="flex items-center gap-3 mt-1.5 text-xs font-mono text-[hsl(var(--muted-foreground))]">
+                          <span>{s.durationMinutes} mins</span>
+                          {s.price > 0 && <span className="font-bold text-[hsl(var(--foreground))]">${s.price}</span>}
+                        </div>
+                      </div>
+
+                      {s.isBookable && (
+                        <Link to={`/book/${business.id}`}>
+                          <Button size="sm" variant="outline" className="text-xs gap-1">
+                            <Calendar size={12} /> Book
+                          </Button>
+                        </Link>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </TabsContent>
+
+            {/* Operating Hours Tab */}
+            <TabsContent value="hours" className="space-y-4 pt-4">
+              <Card className="rounded-2xl border-[hsl(var(--border))]">
+                <CardHeader>
+                  <CardTitle className="text-lg">Operating Hours</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="divide-y divide-[hsl(var(--border))] text-xs">
+                    {(business.openingHours || []).map((h) => {
+                      const isToday = h.dayOfWeek === todayDayIndex;
+                      return (
+                        <div
+                          key={h.dayOfWeek}
+                          className={`py-2.5 flex items-center justify-between ${
+                            isToday ? 'font-bold text-[hsl(var(--primary))]' : 'text-[hsl(var(--foreground))]'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            {DAYS[h.dayOfWeek]}
+                            {isToday && (
+                              <Badge className="bg-[hsl(var(--primary)/0.15)] text-[hsl(var(--primary))] text-[9px] uppercase px-1.5 py-0">
+                                Today
+                              </Badge>
+                            )}
+                          </span>
+                          <span className="font-mono">
+                            {h.isClosed ? 'Closed' : `${h.open} – ${h.close}`}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        </section>
+
+        {/* Right Column: Live Queue & Booking Action Card (4 Cols on desktop) */}
+        <section className="col-span-12 lg:col-span-4 sticky top-28 space-y-4">
+          {isOnQue ? (
+            <Card className="rounded-2xl border-[hsl(var(--border))] shadow-sm overflow-hidden">
+              <div className="bg-gradient-to-r from-sky-500 to-indigo-600 p-4 text-white">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-mono font-bold uppercase tracking-wider opacity-90">Live Queue Status</span>
+                  {isConnected && <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />}
+                </div>
+                <div className="mt-3 flex items-baseline gap-2">
+                  <span className="text-3xl font-black">{waitingCount}</span>
+                  <span className="text-xs font-medium opacity-80">people waiting</span>
+                </div>
+              </div>
+
+              <CardContent className="p-5 space-y-4">
+                <div className="space-y-1 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-[hsl(var(--muted-foreground))]">Status:</span>
+                    <strong className={isQueueOpen ? 'text-emerald-600 font-bold' : 'text-[hsl(var(--muted-foreground))]'}>
+                      {isQueueOpen ? 'Open for Joining' : 'Queue Closed'}
+                    </strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[hsl(var(--muted-foreground))]">Estimated Wait:</span>
+                    <strong className="font-mono">{waitingCount * 15 || 15} minutes</strong>
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-2 border-t border-[hsl(var(--border))]">
+                  {isQueueOpen ? (
+                    <Button onClick={() => setJoinModalOpen(true)} className="w-full gap-2 font-bold">
+                      <Users size={16} /> Join Virtual Queue
+                    </Button>
+                  ) : (
+                    <Button disabled className="w-full text-xs">
+                      Queue Closed for Walk-ins
+                    </Button>
+                  )}
+
+                  <Link to={`/book/${business.id}`} className="block">
+                    <Button variant="outline" className="w-full gap-2 text-xs">
+                      <Calendar size={14} /> Schedule an Appointment
+                    </Button>
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            /* Unregistered Listing Action Card (DIS-6) */
+            <Card className="rounded-2xl border-[hsl(var(--border))] p-6 space-y-4 text-center">
+              <div className="h-12 w-12 rounded-full bg-slate-100 dark:bg-slate-800 text-[hsl(var(--muted-foreground))] mx-auto flex items-center justify-center">
+                <Building2 size={24} />
+              </div>
+              <div className="space-y-1">
+                <h3 className="font-bold text-base">Not on Que yet</h3>
+                <p className="text-xs text-[hsl(var(--muted-foreground))]">
+                  This business is listed from public directories. Invite them to join Que to avoid waiting in line.
+                </p>
+              </div>
+
+              {requestSent ? (
+                <div className="p-3 rounded-xl bg-emerald-500/15 text-emerald-600 text-xs font-semibold flex items-center justify-center gap-1.5">
+                  <Check size={16} /> Invitation request sent!
+                </div>
+              ) : (
+                <Button onClick={() => setRequestModalOpen(true)} className="w-full gap-2 text-xs">
+                  <Send size={14} /> Invite to Join Que
+                </Button>
+              )}
+            </Card>
+          )}
+        </section>
+      </main>
+
+      {/* ── Join Queue Modal ── */}
+      <Dialog open={joinModalOpen} onOpenChange={setJoinModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <form onSubmit={handleJoinQueue}>
+            <DialogHeader>
+              <DialogTitle>Join Virtual Queue</DialogTitle>
+              <DialogDescription>
+                Get your digital ticket number and track your wait live without standing in line.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-3">
+              {business.queues?.length > 1 && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="queueSelect">Select Queue</Label>
+                  <select
+                    id="queueSelect"
+                    value={selectedQueueId || ''}
+                    onChange={(e) => setSelectedQueueId(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] text-sm"
+                  >
+                    {business.queues.map((q) => (
+                      <option key={q.id} value={q.id}>
+                        {q.name} ({q.status})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <Label htmlFor="partySize">Party Size</Label>
+                <Input
+                  id="partySize"
+                  type="number"
+                  min="1"
+                  max="10"
+                  required
+                  value={partySize}
+                  onChange={(e) => setPartySize(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="joinNotes">Notes or requests (optional)</Label>
+                <Input
+                  id="joinNotes"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="e.g. Need assistance with stroller"
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button type="button" variant="outline" onClick={() => setJoinModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={joiningQueue} className="gap-1.5">
+                {joiningQueue ? <Loader2 size={16} className="animate-spin" /> : <Users size={16} />}
+                Confirm & Get Ticket
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -9,6 +9,8 @@ import LandingPage from '@/pages/landing/LandingPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import TicketTrackerPage from '@/pages/tracker/TicketTrackerPage';
 import QueueDisplayPage from '@/pages/display/QueueDisplayPage';
+import SearchPage from '@/pages/discovery/SearchPage';
+import BusinessPublicPage from '@/pages/public/BusinessPublicPage';
 
 // Auth Pages
 import LoginPage from '@/pages/auth/LoginPage';
@@ -33,6 +35,7 @@ import ProfilePage from '@/pages/customer/ProfilePage';
 import CustomerTicketsPage from '@/pages/customer/CustomerTicketsPage';
 import CustomerNotificationsPage from '@/pages/customer/CustomerNotificationsPage';
 import CustomerBookingsPage from '@/pages/customer/CustomerBookingsPage';
+import CustomerFavoritesPage from '@/pages/customer/CustomerFavoritesPage';
 import AppointmentBookingPage from '@/pages/booking/AppointmentBookingPage';
 
 // Business Pages
@@ -79,6 +82,8 @@ function App() {
             <Route path="/tracker/:trackerToken" element={<TicketTrackerPage />} />
             <Route path="/display/:queueId" element={<QueueDisplayPage />} />
             <Route path="/book/:businessId" element={<AppointmentBookingPage />} />
+            <Route path="/search" element={<SearchPage />} />
+            <Route path="/b/:slug" element={<BusinessPublicPage />} />
 
             {/* ── Development Routes ── */}
             <Route path="/dev/mailbox" element={<DevMailboxPage />} />
@@ -97,17 +102,7 @@ function App() {
               <Route path="profile" element={<ProfilePage />} />
               <Route path="tickets" element={<CustomerTicketsPage />} />
               <Route path="bookings" element={<CustomerBookingsPage />} />
-              <Route
-                path="favorites"
-                element={
-                  <div className="max-w-7xl mx-auto px-4 py-8">
-                    <h2 className="text-2xl font-bold mb-4">Favorite Businesses</h2>
-                    <p className="text-sm text-[hsl(var(--muted-foreground))]">
-                      Your saved places for one-tap queue joining.
-                    </p>
-                  </div>
-                }
-              />
+              <Route path="favorites" element={<CustomerFavoritesPage />} />
               <Route path="notifications" element={<CustomerNotificationsPage />} />
             </Route>
 
