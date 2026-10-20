@@ -30,16 +30,18 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    // 401 — attempt token refresh once
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    // 401 — attempt token refresh once for non-auth requests
+    const isAuthEndpoint =
+      originalRequest.url?.includes('/auth/') || originalRequest.url?.includes('/users/me');
+
+    if (error.response?.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
       originalRequest._retry = true;
       try {
         await axios.post('/api/v1/auth/refresh', {}, { withCredentials: true });
         return api(originalRequest);
       } catch {
-        // Refresh failed — redirect to login
-        window.location.href = '/login';
-        return Promise.reject(error);
+        // Refresh failed — reject cleanly so Zustand auth store or ProtectedRoute handles state
+        return Promise.reject(error.response?.data?.error || error);
       }
     }
 
