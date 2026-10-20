@@ -1,11 +1,9 @@
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
-  Search, Mail, Lock, Eye, EyeOff, Plus, Trash2, Edit,
-  ChevronRight, Bell, Settings, Users, Calendar, Clock,
-  Star, Heart, Download, Upload, Filter, MoreHorizontal,
-  AlertCircle, CheckCircle, Info, AlertTriangle, ArrowRight,
-  Zap, Shield, Globe, Activity
+  Search, Mail, Lock, Plus, Trash2,
+  ChevronRight, Bell, Settings, Users,
+  Download, Filter, MoreHorizontal, Info
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/Button';
@@ -15,7 +13,7 @@ import { Label } from '@/components/ui/Label';
 import { Badge } from '@/components/ui/Badge';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { DotLine, DotLineLoop } from '@/components/ui/DotLine';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/Avatar';
+import { Avatar, AvatarFallback } from '@/components/ui/Avatar';
 import { Skeleton, SkeletonText, SkeletonCard, SkeletonChart } from '@/components/ui/Skeleton';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/Tooltip';
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/Dialog';

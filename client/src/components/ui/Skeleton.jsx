@@ -44,16 +44,18 @@ function SkeletonCard({ className }) {
   );
 }
 
+const DEFAULT_CHART_BAR_HEIGHTS = [45, 75, 55, 90, 60, 85, 40];
+
 function SkeletonChart({ className }) {
   return (
     <div className={cn('rounded-[var(--radius-xl)] border border-[hsl(var(--border))] p-6 space-y-4', className)}>
       <Skeleton className="h-5 w-1/4" />
       <div className="flex items-end gap-2 h-32">
-        {Array.from({ length: 7 }).map((_, i) => (
+        {DEFAULT_CHART_BAR_HEIGHTS.map((height, i) => (
           <Skeleton
             key={i}
             className="flex-1 rounded-t-[var(--radius-sm)]"
-            style={{ height: `${30 + Math.random() * 70}%` }}
+            style={{ height: `${height}%` }}
           />
         ))}
       </div>

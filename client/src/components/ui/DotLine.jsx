@@ -27,6 +27,7 @@ export function DotLine({
   animated = true,
   className,
 }) {
+  const effectiveAhead = userPosition !== undefined ? Math.max(0, userPosition - 1) : totalAhead;
   const dotSizes = {
     sm: 'h-2.5 w-2.5',
     md: 'h-4 w-4',
@@ -45,17 +46,16 @@ export function DotLine({
     lg: 22,
   };
 
-  const displayCount = Math.min(totalAhead + 1, maxDots);
-  const hasOverflow = totalAhead + 1 > maxDots;
+  const displayCount = Math.min(effectiveAhead + 1, maxDots);
+  const hasOverflow = effectiveAhead + 1 > maxDots;
 
   const dots = [];
   for (let i = 0; i < displayCount; i++) {
-    const isUser = !hasOverflow ? i === totalAhead : i === displayCount - 1;
+    const isUser = !hasOverflow ? i === effectiveAhead : i === displayCount - 1;
     const isAhead = !isUser;
     dots.push({ id: `dot-${i}`, isUser, isAhead, index: i });
   }
 
-  const Wrapper = animated ? motion.div : 'div';
   const Dot = animated ? motion.div : 'div';
 
   return (
@@ -90,7 +90,7 @@ export function DotLine({
           size === 'md' && 'text-xs',
           size === 'lg' && 'text-sm',
         )}>
-          +{totalAhead + 1 - maxDots}
+          +{effectiveAhead + 1 - maxDots}
         </span>
       )}
 
