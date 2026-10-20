@@ -32,6 +32,8 @@ import CustomerHomePage from '@/pages/customer/CustomerHomePage';
 import ProfilePage from '@/pages/customer/ProfilePage';
 import CustomerTicketsPage from '@/pages/customer/CustomerTicketsPage';
 import CustomerNotificationsPage from '@/pages/customer/CustomerNotificationsPage';
+import CustomerBookingsPage from '@/pages/customer/CustomerBookingsPage';
+import AppointmentBookingPage from '@/pages/booking/AppointmentBookingPage';
 
 // Business Pages
 import BusinessSelectorPage from '@/pages/business/BusinessSelectorPage';
@@ -42,6 +44,7 @@ import BusinessStaffPage from '@/pages/business/BusinessStaffPage';
 import BusinessSettingsPage from '@/pages/business/BusinessSettingsPage';
 import BusinessAuditPage from '@/pages/business/BusinessAuditPage';
 import BusinessQueueConsolePage from '@/pages/business/BusinessQueueConsolePage';
+import BusinessAppointmentsPage from '@/pages/business/BusinessAppointmentsPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -75,6 +78,7 @@ function App() {
             <Route path="/invite/:token" element={<AcceptInvitationPage />} />
             <Route path="/tracker/:trackerToken" element={<TicketTrackerPage />} />
             <Route path="/display/:queueId" element={<QueueDisplayPage />} />
+            <Route path="/book/:businessId" element={<AppointmentBookingPage />} />
 
             {/* ── Development Routes ── */}
             <Route path="/dev/mailbox" element={<DevMailboxPage />} />
@@ -92,17 +96,7 @@ function App() {
               <Route index element={<CustomerHomePage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="tickets" element={<CustomerTicketsPage />} />
-              <Route
-                path="bookings"
-                element={
-                  <div className="max-w-7xl mx-auto px-4 py-8">
-                    <h2 className="text-2xl font-bold mb-4">My Bookings</h2>
-                    <p className="text-sm text-[hsl(var(--muted-foreground))]">
-                      Scheduled appointments will appear here. Booking engine in M6.
-                    </p>
-                  </div>
-                }
-              />
+              <Route path="bookings" element={<CustomerBookingsPage />} />
               <Route
                 path="favorites"
                 element={
@@ -158,17 +152,7 @@ function App() {
               <Route path="staff" element={<BusinessStaffPage />} />
               <Route path="settings" element={<BusinessSettingsPage />} />
               <Route path="audit" element={<BusinessAuditPage />} />
-              <Route
-                path="appointments"
-                element={
-                  <div className="space-y-4">
-                    <h1 className="text-2xl font-bold">Appointments Calendar</h1>
-                    <p className="text-sm text-[hsl(var(--muted-foreground))]">
-                      Daily and weekly calendar scheduling view. Arriving in Milestone 6.
-                    </p>
-                  </div>
-                }
-              />
+              <Route path="appointments" element={<BusinessAppointmentsPage />} />
               <Route
                 path="analytics"
                 element={
