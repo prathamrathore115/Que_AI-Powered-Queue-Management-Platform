@@ -519,11 +519,11 @@ export const appointmentsService = {
       // Allocate next ticket number atomically
       const queueDoc = await Queue.findByIdAndUpdate(
         targetQueue._id,
-        { $inc: { currentSequenceNumber: 1 } },
+        { $inc: { currentSequence: 1, currentSequenceNumber: 1 } },
         { new: true }
       );
 
-      const sequence = queueDoc.currentSequenceNumber;
+      const sequence = queueDoc.currentSequence || queueDoc.currentSequenceNumber || 1;
       const prefix = queueDoc.prefix || 'A';
       const ticketNumber = `${prefix}${String(sequence).padStart(3, '0')}`;
 

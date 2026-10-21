@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, MapPin, ArrowRight, Clock, Users, ShieldCheck,
@@ -13,11 +13,21 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { useAuthStore } from '@/stores/authStore';
 
 export default function LandingPage() {
+  const navigate = useNavigate();
   const { isAuthenticated, user } = useAuthStore();
 
   // Search state
   const [searchQuery, setSearchQuery] = useState('');
   const [locationQuery, setLocationQuery] = useState('');
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    const params = new URLSearchParams();
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+    if (locationQuery.trim()) params.set('location', locationQuery.trim());
+    const queryString = params.toString();
+    navigate(queryString ? `/search?${queryString}` : '/search');
+  };
 
   // Interactive Sandbox Queue State
   const [demoJoined, setDemoJoined] = useState(false);
@@ -135,7 +145,10 @@ export default function LandingPage() {
               </p>
 
               {/* Universal Search Bar */}
-              <div className="p-2 sm:p-2.5 rounded-[var(--radius-2xl)] border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-[var(--shadow-xl)] flex flex-col sm:flex-row gap-2 max-w-2xl mx-auto lg:mx-0">
+              <form
+                onSubmit={handleSearchSubmit}
+                className="p-2 sm:p-2.5 rounded-[var(--radius-2xl)] border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-[var(--shadow-xl)] flex flex-col sm:flex-row gap-2 max-w-2xl mx-auto lg:mx-0"
+              >
                 <div className="relative flex-1">
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[hsl(var(--foreground-subtle))]" />
                   <input
@@ -156,12 +169,10 @@ export default function LandingPage() {
                     className="w-full bg-transparent pl-8 pr-3 py-2 text-sm outline-none placeholder:text-[hsl(var(--foreground-subtle))]"
                   />
                 </div>
-                <Link to="/search">
-                  <Button className="w-full sm:w-auto px-6 font-semibold">
-                    Find Services
-                  </Button>
-                </Link>
-              </div>
+                <Button type="submit" className="w-full sm:w-auto px-6 font-semibold">
+                  Find Services
+                </Button>
+              </form>
 
               {/* CTAs */}
               <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-2">

@@ -3,12 +3,13 @@ import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import {
   Search, MapPin, Filter, Star, Clock, Users,
   Heart, ExternalLink, Sparkles, AlertCircle, Loader2,
-  Calendar, Building2, Map, List, Send, Check
+  Calendar, Building2, Map, List, Send, Check, ArrowRight
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/Input';
+import { Label } from '@/components/ui/Label';
 import {
   Dialog,
   DialogContent,
@@ -72,10 +73,11 @@ export default function SearchPage() {
       if (bookingsOnly) url += '&bookingsOnly=true';
 
       const res = await api.get(url);
-      setResults(res.data?.results || []);
-      setTotalQue(res.data?.totalQue || 0);
-      setTotalPublic(res.data?.totalPublic || 0);
-      setProviderNotice(res.data?.providerNotice || null);
+      const payload = res?.data || res || {};
+      setResults(Array.isArray(payload.results) ? payload.results : []);
+      setTotalQue(payload.totalQue || 0);
+      setTotalPublic(payload.totalPublic || 0);
+      setProviderNotice(payload.providerNotice || null);
     } catch (err) {
       console.error('Search failed', err);
     } finally {

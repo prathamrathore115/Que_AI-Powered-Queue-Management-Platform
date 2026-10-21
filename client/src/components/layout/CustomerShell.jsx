@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   Bell, User, LogOut, Ticket, Calendar, Heart, Settings,
-  AlertTriangle, Menu, X
+  AlertTriangle, Menu, X, Search
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Avatar, AvatarFallback } from '@/components/ui/Avatar';
@@ -40,6 +40,7 @@ export default function CustomerShell() {
 
   const navLinks = [
     { label: 'Home', path: '/app', icon: User },
+    { label: 'Find Services', path: '/search', icon: Search },
     { label: 'Tickets', path: '/app/tickets', icon: Ticket },
     { label: 'Bookings', path: '/app/bookings', icon: Calendar },
     { label: 'Favorites', path: '/app/favorites', icon: Heart },

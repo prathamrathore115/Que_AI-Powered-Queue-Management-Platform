@@ -19,6 +19,7 @@ export class BusinessesService {
 
     const business = await Business.create({
       ...payload,
+      contactEmail: payload.contactEmail || payload.email,
       slug,
       ownerId: userId,
       status: 'active', // Active upon creation in SaaS v1

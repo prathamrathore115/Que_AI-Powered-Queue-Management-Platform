@@ -59,6 +59,8 @@ import AdminUsersPage from '@/pages/admin/AdminUsersPage';
 import AdminModerationPage from '@/pages/admin/AdminModerationPage';
 import AdminAuditPage from '@/pages/admin/AdminAuditPage';
 
+import ErrorBoundary from '@/components/common/ErrorBoundary';
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -79,8 +81,9 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider defaultTheme="system">
-        <BrowserRouter>
-          <Routes>
+        <ErrorBoundary>
+          <BrowserRouter>
+            <Routes>
             {/* ── Public Routes ── */}
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
@@ -182,6 +185,7 @@ function App() {
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </BrowserRouter>
+        </ErrorBoundary>
       </ThemeProvider>
     </QueryClientProvider>
   );

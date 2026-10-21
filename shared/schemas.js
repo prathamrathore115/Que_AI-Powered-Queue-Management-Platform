@@ -88,7 +88,8 @@ export const createBusinessSchema = z.object({
   category: z.enum(businessCategories),
   description: z.string().max(1000).optional(),
   phone: z.string().min(5, 'Valid phone number required').max(30),
-  email: z.string().email('Invalid business email').toLowerCase().trim(),
+  email: z.string().email('Invalid business email').toLowerCase().trim().optional(),
+  contactEmail: z.string().email('Invalid business email').toLowerCase().trim().optional(),
   address: z.object({
     street: z.string().min(1, 'Street address is required'),
     city: z.string().min(1, 'City is required'),

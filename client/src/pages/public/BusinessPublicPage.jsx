@@ -68,9 +68,9 @@ export default function BusinessPublicPage() {
     if (!slug) return;
     try {
       const res = await api.get(`/discovery/businesses/${slug}`);
-      const data = res.data;
+      const data = res?.data || res;
       setBusiness(data);
-      if (data.queues?.length > 0 && !selectedQueueId) {
+      if (data?.queues?.length > 0 && !selectedQueueId) {
         setSelectedQueueId(data.queues[0].id);
       }
     } catch (err) {
@@ -90,8 +90,9 @@ export default function BusinessPublicPage() {
     setLoadingReviews(true);
     try {
       const res = await api.get(`/businesses/${business.id}/reviews`);
-      setReviews(res.data?.reviews || []);
-      setRatingSummary(res.data?.ratingSummary || null);
+      const payload = res?.data || res;
+      setReviews(payload?.reviews || []);
+      setRatingSummary(payload?.ratingSummary || null);
     } catch (err) {
       console.error('Failed to load reviews', err);
     } finally {

@@ -17,31 +17,44 @@ export default function DiscoveryMap({
   useEffect(() => {
     if (!mapContainerRef.current) return;
 
+    if (mapContainerRef.current._leaflet_id && !mapInstanceRef.current) {
+      delete mapContainerRef.current._leaflet_id;
+    }
+
     if (!mapInstanceRef.current) {
-      const map = L.map(mapContainerRef.current, {
-        center,
-        zoom,
-        zoomControl: true,
-      });
+      try {
+        const map = L.map(mapContainerRef.current, {
+          center,
+          zoom,
+          zoomControl: true,
+        });
 
-      // CartoDB Positron / OpenStreetMap clean tiles
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-        maxZoom: 19,
-      }).addTo(map);
+        // CartoDB Positron / OpenStreetMap clean tiles
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+          maxZoom: 19,
+        }).addTo(map);
 
-      const markersGroup = L.layerGroup().addTo(map);
-      markersLayerRef.current = markersGroup;
-      mapInstanceRef.current = map;
+        const markersGroup = L.layerGroup().addTo(map);
+        markersLayerRef.current = markersGroup;
+        mapInstanceRef.current = map;
+      } catch (e) {
+        console.warn('Leaflet map init warning:', e);
+      }
     }
 
     return () => {
       if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
+        try {
+          mapInstanceRef.current.remove();
+        } catch {}
         mapInstanceRef.current = null;
       }
+      if (mapContainerRef.current) {
+        delete mapContainerRef.current._leaflet_id;
+      }
     };
-  }, []);
+  }, [center, zoom]);
 
   // Update Markers when results change
   useEffect(() => {
