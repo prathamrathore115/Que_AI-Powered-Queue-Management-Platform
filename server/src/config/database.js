@@ -4,34 +4,41 @@ import { logger } from '../utils/logger.js';
 
 let isConnected = false;
 
-export async function connectDB() {
+export async function connectDB(retries = 5, delay = 1500) {
   if (isConnected) return;
 
-  try {
-    mongoose.set('strictQuery', true);
+  mongoose.set('strictQuery', true);
 
-    mongoose.connection.on('connected', () => {
-      isConnected = true;
-      logger.info('MongoDB connected');
-    });
+  mongoose.connection.on('connected', () => {
+    isConnected = true;
+    logger.info('MongoDB connected');
+  });
 
-    mongoose.connection.on('error', (err) => {
-      logger.error('MongoDB connection error', { error: err.message });
-    });
+  mongoose.connection.on('error', (err) => {
+    logger.error('MongoDB connection error', { error: err.message });
+  });
 
-    mongoose.connection.on('disconnected', () => {
-      isConnected = false;
-      logger.warn('MongoDB disconnected');
-    });
+  mongoose.connection.on('disconnected', () => {
+    isConnected = false;
+    logger.warn('MongoDB disconnected');
+  });
 
-    await mongoose.connect(env.MONGODB_URI, {
-      maxPoolSize: 10,
-      serverSelectionTimeoutMS: 5000,
-      socketTimeoutMS: 45000,
-    });
-  } catch (error) {
-    logger.error('Failed to connect to MongoDB', { error: error.message });
-    process.exit(1);
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      await mongoose.connect(env.MONGODB_URI, {
+        maxPoolSize: 10,
+        serverSelectionTimeoutMS: 5000,
+        socketTimeoutMS: 45000,
+      });
+      return;
+    } catch (error) {
+      if (attempt === retries) {
+        logger.error('Failed to connect to MongoDB after retries', { error: error.message });
+        process.exit(1);
+      }
+      logger.warn(`Waiting for MongoDB to be ready (attempt ${attempt}/${retries})...`);
+      await new Promise((res) => setTimeout(res, delay));
+    }
   }
 }
 
