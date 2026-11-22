@@ -83,10 +83,10 @@ export default function CustomerHomePage() {
               className="p-5 rounded-[var(--radius-xl)] border border-[hsl(var(--border))] bg-[hsl(var(--card))] hover:border-[hsl(var(--primary))] transition-all group"
             >
               <div className="flex items-center justify-between mb-2">
-                <div className="h-10 w-10 rounded-xl bg-[hsl(var(--accent-glow)/0.1)] text-indigo-500 flex items-center justify-center">
+                <div className="h-10 w-10 rounded-xl bg-[hsl(var(--primary)/0.1)] text-[hsl(var(--primary))] flex items-center justify-center">
                   <Calendar size={20} />
                 </div>
-                <ArrowRight size={16} className="text-[hsl(var(--foreground-subtle))] group-hover:text-indigo-500 transition-colors" />
+                <ArrowRight size={16} className="text-[hsl(var(--foreground-subtle))] group-hover:text-[hsl(var(--primary))] transition-colors" />
               </div>
               <h4 className="font-bold text-sm">Book an Appointment</h4>
               <p className="text-xs text-[hsl(var(--muted-foreground))] mt-1">Schedule guaranteed service slots with instant calendar sync.</p>

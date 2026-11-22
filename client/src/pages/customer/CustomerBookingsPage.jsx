@@ -125,7 +125,7 @@ export default function CustomerBookingsPage() {
       case 'checked_in':
         return <Badge className="bg-sky-500 text-white font-mono text-xs">In Queue</Badge>;
       case 'in_service':
-        return <Badge className="bg-indigo-500 text-white font-mono text-xs">In Service</Badge>;
+        return <Badge className="bg-[hsl(var(--status-serving))] text-white font-mono text-xs">In Service</Badge>;
       case 'completed':
         return <Badge variant="secondary" className="font-mono text-xs">Completed</Badge>;
       case 'cancelled':

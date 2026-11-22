@@ -183,7 +183,7 @@ export default function BusinessOverviewPage() {
               <CardDescription className="text-xs font-semibold uppercase tracking-wider">
                 Active Services
               </CardDescription>
-              <div className="p-2 rounded-xl bg-violet-500/10 text-violet-500">
+              <div className="p-2 rounded-xl bg-[hsl(var(--palette-rose)/0.15)] text-[hsl(var(--palette-rose))]">
                 <Scissors size={16} />
               </div>
             </div>

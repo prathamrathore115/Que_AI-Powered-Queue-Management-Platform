@@ -179,7 +179,7 @@ export default function BusinessAppointmentsPage() {
       case 'checked_in':
         return <Badge className="bg-sky-500 text-white font-mono text-xs">Checked In</Badge>;
       case 'in_service':
-        return <Badge className="bg-indigo-500 text-white font-mono text-xs">In Service</Badge>;
+        return <Badge className="bg-[hsl(var(--status-serving))] text-white font-mono text-xs">In Service</Badge>;
       case 'completed':
         return <Badge variant="secondary" className="font-mono text-xs">Completed</Badge>;
       case 'cancelled':
@@ -383,7 +383,7 @@ export default function BusinessAppointmentsPage() {
                           onClick={() => handleTransition(apptId, 'start_service')}
                           disabled={isProcessing}
                           size="sm"
-                          className="gap-1.5 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+                          className="gap-1.5 text-xs bg-[hsl(var(--primary))] hover:bg-[hsl(var(--primary-hover))] text-white"
                         >
                           <Play size={14} /> Start Service
                         </Button>

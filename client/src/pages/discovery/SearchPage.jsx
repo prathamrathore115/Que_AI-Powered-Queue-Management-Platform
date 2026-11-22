@@ -200,7 +200,7 @@ export default function SearchPage() {
                 onClick={() => setBookingsOnly(!bookingsOnly)}
                 className={`px-3 py-1.5 rounded-xl border transition-all ${
                   bookingsOnly
-                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                    ? 'bg-[hsl(var(--primary))] text-white border-[hsl(var(--primary))] shadow-sm'
                     : 'bg-[hsl(var(--muted)/0.4)] border-[hsl(var(--border))] text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
                 }`}
               >

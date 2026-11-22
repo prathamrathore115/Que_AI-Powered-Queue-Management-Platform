@@ -140,7 +140,7 @@ export default function AdminUsersPage() {
                               u.globalRole === 'admin'
                                 ? 'bg-rose-500/10 text-rose-600 border-rose-500/30'
                                 : u.globalRole === 'business_owner'
-                                ? 'bg-indigo-500/10 text-indigo-600 border-indigo-500/30'
+                                ? 'bg-[hsl(var(--primary)/0.12)] text-[hsl(var(--primary))] border-[hsl(var(--primary)/0.25)]'
                                 : 'bg-slate-500/10 text-slate-600 border-slate-500/30'
                             }`}
                           >

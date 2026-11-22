@@ -713,11 +713,13 @@ export default function ComponentGallery() {
 
             {/* Colors */}
             <Section id="colors" title="Colors" description="Design system color palette and semantic tokens.">
-              <SubSection title="Brand">
-                <div className="flex gap-3">
-                  <ColorSwatch color="var(--que-brand)" label="Brand" />
+              <SubSection title="Brand Palette (#7C0E44, #AA5E7A, #D49A9A, #F2DACE)">
+                <div className="flex flex-wrap gap-3">
+                  <ColorSwatch color="var(--que-brand)" label="Wine (#7C0E44)" />
+                  <ColorSwatch color="var(--palette-rose)" label="Mauve Rose (#AA5E7A)" />
+                  <ColorSwatch color="var(--palette-blush)" label="Blush (#D49A9A)" />
+                  <ColorSwatch color="var(--palette-cream)" label="Almond Cream (#F2DACE)" border />
                   <ColorSwatch color="var(--que-brand-hover)" label="Brand Hover" />
-                  <ColorSwatch color="var(--que-brand-light)" label="Brand Light" />
                   <ColorSwatch color="var(--que-brand-dark)" label="Brand Dark" />
                 </div>
               </SubSection>

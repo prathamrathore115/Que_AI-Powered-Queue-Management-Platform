@@ -76,7 +76,7 @@ export default function DiscoveryMap({
       // Custom HTML Marker Pin
       const iconHtml = isOnQue
         ? `<div style="
-            background: linear-gradient(135deg, #0ea5e9, #3b82f6);
+            background: linear-gradient(135deg, #7C0E44, #AA5E7A);
             color: white;
             font-weight: 900;
             font-size: 11px;
@@ -88,7 +88,7 @@ export default function DiscoveryMap({
             display: flex;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 4px 12px rgba(14, 165, 233, 0.4);
+            box-shadow: 0 4px 12px rgba(124, 14, 68, 0.4);
             border: 2px solid white;
             ${isSelected ? 'transform: rotate(-45deg) scale(1.25); z-index: 1000;' : ''}
           ">
@@ -129,7 +129,7 @@ export default function DiscoveryMap({
               font-weight: bold;
               padding: 2px 6px;
               border-radius: 6px;
-              background: ${isOnQue ? '#e0f2fe; color: #0284c7' : '#f1f5f9; color: #475569'};
+              background: ${isOnQue ? '#F2DACE; color: #7C0E44' : '#f1f5f9; color: #475569'};
               text-transform: uppercase;
             ">
               ${isOnQue ? 'On Que' : 'Public Listing'}

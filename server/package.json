@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "db": "node src/standalone-db.js",
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
     "seed": "node src/seeds/index.js",

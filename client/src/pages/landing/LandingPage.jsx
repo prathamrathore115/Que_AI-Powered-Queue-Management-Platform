@@ -522,7 +522,7 @@ export default function LandingPage() {
               <p className="text-xs text-[hsl(var(--muted-foreground))]">Prompted by progressive notifications.</p>
             </div>
             <div className="p-6 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] text-center space-y-2 shadow-sm">
-              <div className="text-4xl font-black text-indigo-500">&lt;1s</div>
+              <div className="text-4xl font-black text-[hsl(var(--palette-rose))]">&lt;1s</div>
               <div className="text-sm font-semibold">Real-Time Sync</div>
               <p className="text-xs text-[hsl(var(--muted-foreground))]">Instant updates between staff actions and customer screens.</p>
             </div>

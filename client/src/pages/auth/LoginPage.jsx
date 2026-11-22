@@ -52,7 +52,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex bg-[hsl(var(--background))]">
       {/* ── Left Branding Panel (Desktop) ── */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-gradient-to-br from-[hsl(var(--que-brand-dark))] via-[hsl(var(--que-brand))] to-[hsl(var(--primary))] p-12 text-white flex-col justify-between">
+      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-gradient-to-br from-[hsl(var(--que-brand-dark))] via-[hsl(var(--que-brand))] to-[hsl(var(--palette-rose))] p-12 text-white flex-col justify-between">
         <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-white via-transparent to-transparent pointer-events-none" />
 
         <div className="relative z-10 flex items-center justify-between">

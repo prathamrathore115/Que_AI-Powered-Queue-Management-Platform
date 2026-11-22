@@ -269,7 +269,7 @@ export default function BusinessAnalyticsPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-[hsl(var(--muted-foreground))]">Service Duration</CardTitle>
-            <TrendingUp className="w-4 h-4 text-purple-500" />
+            <TrendingUp className="w-4 h-4 text-[hsl(var(--primary))]" />
           </CardHeader>
           <CardContent>
             {loading ? (
@@ -329,7 +329,7 @@ export default function BusinessAnalyticsPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-[hsl(var(--muted-foreground))]">Appointments Rate</CardTitle>
-            <Calendar className="w-4 h-4 text-indigo-500" />
+            <Calendar className="w-4 h-4 text-[hsl(var(--palette-rose))]" />
           </CardHeader>
           <CardContent>
             {loading ? (
@@ -431,14 +431,14 @@ export default function BusinessAnalyticsPage() {
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-purple-500" />
+                <Sparkles className="w-4 h-4 text-[hsl(var(--palette-rose))]" />
                 Wait-Time Prediction Accuracy (PRD Section 16 & 18)
               </CardTitle>
               <CardDescription>
                 Audited accuracy comparing initial predicted wait time against actual wait time upon completion
               </CardDescription>
             </div>
-            <Badge variant="outline" className="border-purple-500/30 text-purple-500">
+            <Badge variant="outline" className="border-[hsl(var(--palette-rose)/0.3)] text-[hsl(var(--palette-rose))]">
               Evaluated: {predictions?.totalEvaluated || 0} visits
             </Badge>
           </div>
@@ -466,7 +466,7 @@ export default function BusinessAnalyticsPage() {
                 <div className="text-xs font-medium text-[hsl(var(--muted-foreground))]">Source Breakdown</div>
                 <div className="flex items-center gap-4 mt-2">
                   <div>
-                    <span className="text-xs font-bold text-purple-600 dark:text-purple-400">ML Model: </span>
+                    <span className="text-xs font-bold text-[hsl(var(--palette-rose))]">ML Model: </span>
                     <span className="text-xs font-semibold">{predictions?.bySource?.model?.count || 0}</span>
                   </div>
                   <div>

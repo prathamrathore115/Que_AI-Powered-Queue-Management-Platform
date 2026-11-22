@@ -311,7 +311,7 @@ export default function BusinessPublicPage() {
       )}
 
       {/* ── Hero Banner ── */}
-      <section className="bg-gradient-to-r from-sky-500/10 via-indigo-500/10 to-purple-500/10 border-b border-[hsl(var(--border))] py-10 px-4 sm:px-8">
+      <section className="bg-gradient-to-r from-[hsl(var(--que-brand)/0.12)] via-[hsl(var(--palette-rose)/0.15)] to-[hsl(var(--palette-cream)/0.3)] border-b border-[hsl(var(--border))] py-10 px-4 sm:px-8">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="flex items-center gap-2.5 flex-wrap">
@@ -583,7 +583,7 @@ export default function BusinessPublicPage() {
         <section className="col-span-12 lg:col-span-4 sticky top-28 space-y-4">
           {isOnQue ? (
             <Card className="rounded-2xl border-[hsl(var(--border))] shadow-sm overflow-hidden">
-              <div className="bg-gradient-to-r from-sky-500 to-indigo-600 p-4 text-white">
+              <div className="bg-gradient-to-r from-[hsl(var(--que-brand))] to-[hsl(var(--palette-rose))] p-4 text-white">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-mono font-bold uppercase tracking-wider opacity-90">Live Queue Status</span>
                   {isConnected && <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />}

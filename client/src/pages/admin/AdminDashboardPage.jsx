@@ -78,7 +78,7 @@ export default function AdminDashboardPage() {
         <Card className="rounded-2xl">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-xs font-medium text-[hsl(var(--muted-foreground))]">Platform Users</CardTitle>
-            <Users className="w-4 h-4 text-indigo-500" />
+            <Users className="w-4 h-4 text-[hsl(var(--primary))]" />
           </CardHeader>
           <CardContent>
             {loading ? (
