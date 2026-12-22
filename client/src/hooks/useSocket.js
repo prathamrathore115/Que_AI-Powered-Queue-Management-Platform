@@ -7,6 +7,7 @@ const activeRooms = new Set();
 function getSocket() {
   if (!socketInstance) {
     socketInstance = io(window.location.origin, {
+      addTrailingSlash: false,
       withCredentials: true,
       transports: ['websocket', 'polling'],
       reconnection: true,

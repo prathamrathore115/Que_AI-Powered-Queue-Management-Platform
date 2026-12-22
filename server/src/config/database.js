@@ -3,26 +3,31 @@ import env from './env.js';
 import { logger } from '../utils/logger.js';
 
 let isConnected = false;
+let pending;
 
-export async function connectDB(retries = 5, delay = 1500) {
-  if (isConnected) return;
+export function connectDB(retries = 5, delay = 1500) {
+  if (isConnected) return Promise.resolve();
+  pending ??= openConnection(retries, delay).finally(() => { pending = undefined; });
+  return pending;
+}
 
-  mongoose.set('strictQuery', true);
+mongoose.set('strictQuery', true);
 
-  mongoose.connection.on('connected', () => {
-    isConnected = true;
-    logger.info('MongoDB connected');
-  });
+mongoose.connection.on('connected', () => {
+  isConnected = true;
+  logger.info('MongoDB connected');
+});
 
-  mongoose.connection.on('error', (err) => {
-    logger.error('MongoDB connection error', { error: err.message });
-  });
+mongoose.connection.on('error', (err) => {
+  logger.error('MongoDB connection error', { name: err.name, code: err.code || err.cause?.code });
+});
 
-  mongoose.connection.on('disconnected', () => {
-    isConnected = false;
-    logger.warn('MongoDB disconnected');
-  });
+mongoose.connection.on('disconnected', () => {
+  isConnected = false;
+  logger.warn('MongoDB disconnected');
+});
 
+async function openConnection(retries, delay) {
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       await mongoose.connect(env.MONGODB_URI, {
@@ -33,7 +38,7 @@ export async function connectDB(retries = 5, delay = 1500) {
       return;
     } catch (error) {
       if (attempt === retries) {
-        logger.error('Failed to connect to MongoDB after retries', { error: error.message });
+        logger.error('Failed to connect to MongoDB after retries', { name: error.name, code: error.code || error.cause?.code });
         throw error;
       }
       logger.warn(`Waiting for MongoDB to be ready (attempt ${attempt}/${retries})...`);

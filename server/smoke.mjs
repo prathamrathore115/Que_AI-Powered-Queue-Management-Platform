@@ -17,8 +17,10 @@ try {
   const { once } = await import('node:events');
   app.listen(0, '127.0.0.1');
   await once(app, 'listening');
+  await request(app).get('/api/v1/health').expect(200);
+  await request(app).get('/api/v1/ready').expect(200);
   const socket = io('http://127.0.0.1:' + app.address().port, {
-    transports: ['websocket'], reconnection: false,
+    transports: ['websocket'], reconnection: false, addTrailingSlash: false,
   });
   try {
     await new Promise((resolve, reject) => {

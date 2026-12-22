@@ -7,8 +7,9 @@ import { canOperate } from '../middleware/resourceAccess.js';
 let io = null;
 const objectId = id => typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id);
 
-export function initSocket(httpServer) {
+export function initSocket(httpServer, ensureDatabase) {
   io = new Server(httpServer, {
+    addTrailingSlash: false,
     cors: { origin: env.CLIENT_ORIGIN.split(',').map(o => o.trim()), credentials: true },
     pingTimeout: 30000,
     pingInterval: 15000,
@@ -19,6 +20,7 @@ export function initSocket(httpServer) {
     const token = cookie?.[1] || socket.handshake.auth?.token;
     const claims = token && verifyAccessToken(token);
     try {
+      if (ensureDatabase) await ensureDatabase();
       if (claims?.userId && await User.exists({ _id: claims.userId, isActive: true })) {
         socket.userId = claims.userId;
         socket.expires = claims.exp * 1000;

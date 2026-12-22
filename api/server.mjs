@@ -13,7 +13,18 @@ const { connectDB } = await import('../server/src/config/database.js');
 const { initSocket } = await import('../server/src/realtime/socket.js');
 
 // One connection pool per warm function instance. Vercel opens the listener.
-await connectDB(2);
-const server = createServer(app);
-initSocket(server);
+const ensureDatabase = () => connectDB(1);
+const server = createServer(async (req, res) => {
+  if (req.url.split('?')[0] !== '/api/v1/health') {
+    try {
+      await ensureDatabase();
+    } catch {
+      res.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '10', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ success: false, error: { code: 'NOT_READY', message: 'Database unavailable' } }));
+      return;
+    }
+  }
+  app(req, res);
+});
+initSocket(server, ensureDatabase);
 export default server;
