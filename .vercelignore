@@ -1,0 +1,7 @@
+.local-data/
+**/node_modules/
+**/.env*
+**/.venv/
+**/__pycache__/
+client/dist/
+ml-service/models/synthetic_queue_history.json

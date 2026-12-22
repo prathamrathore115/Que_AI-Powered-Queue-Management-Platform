@@ -90,6 +90,11 @@ export default function BusinessAppointmentsPage() {
 
   useEffect(() => {
     fetchAppointments();
+    // A write may reach a different function instance than this socket.
+    const timer = setInterval(() => {
+      if (!document.hidden) fetchAppointments();
+    }, 30000);
+    return () => clearInterval(timer);
   }, [fetchAppointments]);
 
   // Real-time socket subscription

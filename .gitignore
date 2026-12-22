@@ -2,6 +2,7 @@
 **/__pycache__/
 *.pyc
 # Dependencies
+.vercel/
 node_modules/
 .pnp.*
 .yarn/*

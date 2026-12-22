@@ -34,7 +34,7 @@ export async function connectDB(retries = 5, delay = 1500) {
     } catch (error) {
       if (attempt === retries) {
         logger.error('Failed to connect to MongoDB after retries', { error: error.message });
-        process.exit(1);
+        throw error;
       }
       logger.warn(`Waiting for MongoDB to be ready (attempt ${attempt}/${retries})...`);
       await new Promise((res) => setTimeout(res, delay));

@@ -3,6 +3,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server-core';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { randomBytes } from 'node:crypto';
+import { createRequire } from 'node:module';
 
 const db = await MongoMemoryServer.create({ binary: { version: '7.0.24' } });
 try {
@@ -11,9 +12,22 @@ try {
     ACCESS_TOKEN_SECRET: randomBytes(32).toString('hex'), REFRESH_TOKEN_SECRET: randomBytes(32).toString('hex'),
     CSRF_SECRET: randomBytes(32).toString('hex'),
   });
-  const { default: app } = await import('./src/app.js');
-  const { connectDB } = await import('./src/config/database.js');
-  await connectDB();
+  const { default: app } = await import('../api/server.mjs');
+  const { io } = createRequire(new URL('../client/package.json', import.meta.url))('socket.io-client');
+  const { once } = await import('node:events');
+  app.listen(0, '127.0.0.1');
+  await once(app, 'listening');
+  const socket = io('http://127.0.0.1:' + app.address().port, {
+    transports: ['websocket'], reconnection: false,
+  });
+  try {
+    await new Promise((resolve, reject) => {
+      socket.once('connect', resolve);
+      socket.once('connect_error', reject);
+    });
+  } finally {
+    socket.disconnect();
+  }
   await Promise.all(mongoose.modelNames().map(name => mongoose.model(name).init()));
   if (process.env.SERVE_CLIENT === 'true') {
     await request(app).get('/app/tickets').expect('Content-Type', /html/).expect(200);
@@ -71,6 +85,8 @@ try {
   await agent.patch('/api/v1/appointments/'+appointment.id+'/cancel').send({}).expect(200);
   console.log('MongoDB API smoke test passed');
 } finally {
+  const { getIO } = await import('./src/realtime/socket.js');
+  await getIO()?.close();
   await mongoose.disconnect();
   await db.stop();
 }
