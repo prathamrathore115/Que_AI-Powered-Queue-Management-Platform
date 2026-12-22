@@ -197,7 +197,7 @@ export const appointmentsController = {
   async checkIn(req, res, next) {
     try {
       const { id } = req.params;
-      const { queueId } = req.body || {};
+      const queueId = String(req.appointment.userId) === req.userId ? null : req.body?.queueId;
       const userId = req.user?.id || req.user?._id || null;
 
       const result = await appointmentsService.checkInAppointment(id, {

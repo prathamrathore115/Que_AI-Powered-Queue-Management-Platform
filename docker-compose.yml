@@ -1,92 +1,71 @@
-version: '3.8'
-
 services:
-  # ── MongoDB Database ──
   mongodb:
     image: mongo:7.0
-    container_name: que-mongodb
+    profiles: [local-db]
     restart: unless-stopped
-    ports:
-      - '27017:27017'
     environment:
+      MONGO_INITDB_ROOT_USERNAME: queadmin
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-}
       MONGO_INITDB_DATABASE: que
+      QUE_DB_PASSWORD: ${QUE_DB_PASSWORD:-}
     volumes:
       - mongo_data:/data/db
-    networks:
-      - que-network
+      - ./mongo-init.js:/docker-entrypoint-initdb.d/que.js:ro
     healthcheck:
-      test: ['CMD', 'mongosh', '--eval', 'db.adminCommand("ping")']
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
 
-  # ── ML Wait Time Estimation Service ──
   ml-service:
-    build:
-      context: ./ml-service
-      dockerfile: Dockerfile
-    container_name: que-ml-service
+    build: ./ml-service
     restart: unless-stopped
-    ports:
-      - '8000:8000'
     environment:
-      - PORT=8000
-    networks:
-      - que-network
+      ML_SERVICE_TOKEN: ${ML_SERVICE_TOKEN:?Set ML_SERVICE_TOKEN}
     healthcheck:
-      test: ['CMD', 'python', '-c', 'import urllib.request; urllib.request.urlopen("http://localhost:8000/health")']
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 15s
       timeout: 5s
       retries: 3
 
-  # ── Node.js Express Backend API ──
   server:
     build:
-      context: ./server
-      dockerfile: Dockerfile
-    container_name: que-server
+      context: .
+      dockerfile: server/Dockerfile
     restart: unless-stopped
-    ports:
-      - '5000:5000'
     environment:
       NODE_ENV: production
       PORT: 5000
-      MONGODB_URI: mongodb://mongodb:27017/que
-      CLIENT_ORIGIN: http://localhost:80,http://localhost:5173
+      MONGODB_URI: ${MONGODB_URI:?Set MONGODB_URI}
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:?Set public HTTPS origin}
+      ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET:?Set ACCESS_TOKEN_SECRET}
+      REFRESH_TOKEN_SECRET: ${REFRESH_TOKEN_SECRET:?Set REFRESH_TOKEN_SECRET}
+      CSRF_SECRET: ${CSRF_SECRET:?Set CSRF_SECRET}
       ML_SERVICE_URL: http://ml-service:8000
-      JWT_ACCESS_SECRET: production_jwt_access_secret_change_me_in_env_32_chars
-      JWT_REFRESH_SECRET: production_jwt_refresh_secret_change_me_in_env_32_chars
-      ACCESS_TOKEN_LIFETIME: 15m
-      REFRESH_TOKEN_LIFETIME: 7d
-      RATE_LIMIT_WINDOW_MS: 900000
-      RATE_LIMIT_MAX: 100
-      COOKIE_SECURE: 'false'
-    depends_on:
-      mongodb:
-        condition: service_healthy
-      ml-service:
-        condition: service_healthy
-    networks:
-      - que-network
+      ML_SERVICE_TOKEN: ${ML_SERVICE_TOKEN:?Set ML_SERVICE_TOKEN}
+      EMAIL_TRANSPORT: smtp
+      EMAIL_FROM: ${EMAIL_FROM:?Set EMAIL_FROM}
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:?Set SMTP_USER}
+      SMTP_PASS: ${SMTP_PASS:?Set SMTP_PASS}
+      TRUST_PROXY_HOPS: 1
+      RATE_LIMIT_MAX: 1200
+      LOG_LEVEL: info
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/api/v1/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
-  # ── Frontend Web Client (React + Nginx) ──
   client:
-    build:
-      context: ./client
-      dockerfile: Dockerfile
-    container_name: que-client
+    build: ./client
     restart: unless-stopped
     ports:
-      - '80:80'
+      - '127.0.0.1:8080:80'
     depends_on:
-      - server
-    networks:
-      - que-network
-
-networks:
-  que-network:
-    driver: bridge
+      server:
+        condition: service_healthy
 
 volumes:
   mongo_data:
-    driver: local

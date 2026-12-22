@@ -1,17 +1,13 @@
-FROM node:20-alpine AS base
-
-WORKDIR /app
-
-# Install dependencies
-COPY package*.json ./
-RUN npm ci --only=production
-
-# Copy source code
-COPY . .
-
-ENV NODE_ENV=production
-ENV PORT=5000
-
+FROM node:22-bookworm-slim
+WORKDIR /app/shared
+COPY shared/package*.json ./
+RUN npm ci --omit=dev
+COPY shared/*.js ./
+WORKDIR /app/server
+COPY server/package*.json ./
+RUN npm ci --omit=dev
+COPY server/src ./src
+ENV NODE_ENV=production PORT=5000
+USER node
 EXPOSE 5000
-
 CMD ["node", "src/index.js"]

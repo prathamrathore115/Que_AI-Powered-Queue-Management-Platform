@@ -48,6 +48,25 @@ export async function sendEmail({ to, subject, html, text, type = 'general' }) {
     }
   }
 
+  if (env.EMAIL_TRANSPORT === 'brevo') {
+    try {
+      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sender: { email: env.EMAIL_FROM, name: 'Que' },
+          to: [{ email: to }], subject, htmlContent: html, textContent: emailRecord.text,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) throw new Error('Brevo HTTP ' + response.status);
+      return { success: true, id: emailRecord.id };
+    } catch (error) {
+      logger.error('Email delivery failed', { type, error: error.message });
+      return { success: false, id: emailRecord.id };
+    }
+  }
+
   if (transporter) {
     try {
       await transporter.sendMail({
@@ -64,6 +83,10 @@ export async function sendEmail({ to, subject, html, text, type = 'general' }) {
       return { success: false, error: err.message, id: emailRecord.id };
     }
   } else {
+    if (env.NODE_ENV === 'production') {
+      logger.warn('Email delivery is not configured', { type });
+      return { success: false, id: emailRecord.id };
+    }
     // Console transport
     logger.info(`📧 [Dev Email] To: ${to} | Subject: ${subject}`);
     return { success: true, id: emailRecord.id };

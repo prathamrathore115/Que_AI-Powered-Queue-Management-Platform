@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: que-platform
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --prefix shared --omit=dev && npm ci --prefix server --omit=dev && npm ci --prefix client --include=dev && npm run build
+    startCommand: node server/src/index.js
+    healthCheckPath: /api/v1/ready
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: SERVE_CLIENT
+        value: "true"
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: RATE_LIMIT_MAX
+        value: "1200"
+      - key: ML_SERVICE_URL
+        value: embedded
+      - key: MONGODB_URI
+        sync: false
+      - key: ACCESS_TOKEN_SECRET
+        generateValue: true
+      - key: REFRESH_TOKEN_SECRET
+        generateValue: true
+      - key: CSRF_SECRET
+        generateValue: true

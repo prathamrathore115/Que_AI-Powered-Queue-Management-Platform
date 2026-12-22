@@ -3,6 +3,19 @@ import QueueEntry from '../../models/QueueEntry.js';
 import PredictionLog from '../../models/PredictionLog.js';
 import env from '../../config/env.js';
 
+import { readFileSync } from 'node:fs';
+
+// Single-service hosting uses the same model artifact as ml-service/app/model_loader.py.
+let embedded;
+export function predictEmbedded(ahead, duration, hour, day) {
+  embedded ??= JSON.parse(readFileSync(new URL('../../../../ml-service/models/wait_time_model.json', import.meta.url), 'utf8'));
+  const raw = (embedded.intercept + ahead * duration * embedded.coefficients.people_ahead)
+    * (embedded.hour_adjustments[hour] ?? 1) * (embedded.day_adjustments[day] ?? 1)
+    * (1 + 0.02 * Math.max(0, ahead - 5));
+  if (!Number.isFinite(raw)) throw new Error('Invalid prediction');
+  return { minutes: Math.max(0, Number(raw.toFixed(1))), version: embedded.model_version };
+}
+
 export const waitEstimatorService = {
   /**
    * Helper to format wait time for UI presentation according to PRD 16.4:
@@ -94,7 +107,16 @@ export const waitEstimatorService = {
     let modelVersion = 'baseline-v1';
 
     // 3. If history >= 30, try ML Service call (PRD 16.1 Step 4)
-    if (recentDurations.length >= 30 && env.ML_SERVICE_URL) {
+    if (recentDurations.length >= 30 && env.ML_SERVICE_URL === 'embedded') {
+      try {
+        const result = predictEmbedded(peopleAhead, medianServiceDuration, hourOfDay, dayOfWeek);
+        predictedWaitMinutes = Math.round(result.minutes);
+        source = 'model';
+        modelVersion = result.version;
+      } catch {
+        // Retain the baseline when the optional artifact is missing or invalid.
+      }
+    } else if (recentDurations.length >= 30 && env.ML_SERVICE_URL) {
       try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 600); // 600ms strict timeout

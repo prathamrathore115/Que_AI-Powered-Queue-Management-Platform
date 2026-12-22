@@ -1,3 +1,4 @@
+import { fromZonedTime } from 'date-fns-tz';
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -104,7 +105,7 @@ export default function CustomerBookingsPage() {
     if (!selectedApptToReschedule || !rescheduleDate) return;
     setRescheduling(true);
     try {
-      const newStartTime = new Date(`${rescheduleDate}T${rescheduleTime}:00Z`).toISOString();
+      const newStartTime = fromZonedTime(`${rescheduleDate}T${rescheduleTime}:00`, selectedApptToReschedule.businessId?.timezone || "UTC").toISOString();
       await api.patch(`/appointments/${selectedApptToReschedule.id || selectedApptToReschedule._id}/reschedule`, {
         newStartTime,
       });

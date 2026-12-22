@@ -18,12 +18,14 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
 
       - name: Install dependencies
         run: |
           npm ci
+          npm ci --prefix shared
+          npm run setup
           cd client && npm ci
           cd ../server && npm ci
 
@@ -32,6 +34,20 @@ jobs:
 
       - name: Run Tests
         run: npm run test
+        env:
+          NODE_ENV: test
+
+      - name: MongoDB smoke test
+        run: npm run smoke --prefix server
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: ML tests
+        run: |
+          python -m pip install -r ml-service/requirements.txt
+          python -m unittest discover -s ml-service/tests -v
 
       - name: Build Client
         run: npm run build

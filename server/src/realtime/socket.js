@@ -1,132 +1,72 @@
 import { Server } from 'socket.io';
-import jwt from 'jsonwebtoken';
 import env from '../config/env.js';
-import { logger } from '../utils/logger.js';
+import { verifyAccessToken } from '../utils/security.js';
+import User from '../models/User.js';
+import { canOperate } from '../middleware/resourceAccess.js';
 
 let io = null;
+const objectId = id => typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id);
 
 export function initSocket(httpServer) {
   io = new Server(httpServer, {
-    cors: {
-      origin: env.CLIENT_ORIGIN.split(',').map((o) => o.trim()),
-      credentials: true,
-      methods: ['GET', 'POST'],
-    },
+    cors: { origin: env.CLIENT_ORIGIN.split(',').map(o => o.trim()), credentials: true },
     pingTimeout: 30000,
     pingInterval: 15000,
   });
 
-  // Authentication handshake middleware
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
+    const cookie = socket.handshake.headers.cookie?.match(/(?:^|;\s*)que_access_token=([^;]+)/);
+    const token = cookie?.[1] || socket.handshake.auth?.token;
+    const claims = token && verifyAccessToken(token);
     try {
-      // 1. Try to extract JWT from handshake auth, query, or cookie
-      let token = socket.handshake.auth?.token || socket.handshake.query?.token;
-
-      if (!token && socket.handshake.headers?.cookie) {
-        const cookies = socket.handshake.headers.cookie.split(';');
-        for (const cookie of cookies) {
-          const [name, val] = cookie.trim().split('=');
-          if (name === 'que_access_token') {
-            token = val;
-            break;
-          }
-        }
+      if (claims?.userId && await User.exists({ _id: claims.userId, isActive: true })) {
+        socket.userId = claims.userId;
+        socket.expires = claims.exp * 1000;
       }
-
-      if (token) {
-        try {
-          const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET);
-          socket.userId = decoded.userId || decoded.sub;
-          socket.userRole = decoded.role;
-        } catch {
-          // Token invalid/expired — continue as guest
-        }
-      }
-
-      // 2. Extract tracker token for guest trackers
-      const trackerToken =
-        socket.handshake.auth?.trackerToken || socket.handshake.query?.trackerToken;
-      if (trackerToken) {
-        socket.trackerToken = trackerToken;
-      }
-
       next();
-    } catch (err) {
-      next(err);
+    } catch (error) {
+      next(error);
     }
   });
 
-  io.on('connection', (socket) => {
-    logger.debug(`Socket connected: ${socket.id}`, {
-      userId: socket.userId || 'guest',
-      trackerToken: socket.trackerToken || 'none',
-    });
-
-    // Auto-join personal user room if authenticated
+  io.on('connection', socket => {
     if (socket.userId) {
       socket.join(`user:${socket.userId}`);
+      const expiry = setTimeout(() => socket.disconnect(true), Math.max(0, socket.expires - Date.now()));
+      socket.once('disconnect', () => clearTimeout(expiry));
     }
-
-    // Auto-join ticket room if tracker token provided
-    if (socket.trackerToken) {
-      socket.join(`ticket:${socket.trackerToken}`);
-    }
-
-    // ── Client room subscriptions ──
-
-    // Staff Operator Console room
-    socket.on('join:business', (businessId) => {
-      if (businessId) {
-        socket.join(`business:${businessId}:ops`);
-        logger.debug(`Socket ${socket.id} joined business:${businessId}:ops`);
-      }
+    socket.on('join:business', async id => {
+      if (!objectId(id) || !socket.userId) return;
+      try {
+        const allowed = await canOperate(socket.userId, id, 'queues.operate') ||
+          await canOperate(socket.userId, id, 'appointments.manage');
+        if (allowed && socket.connected) socket.join(`business:${id}:ops`);
+      } catch { socket.disconnect(true); }
     });
-
-    // Public TV Display & Queue room
-    socket.on('join:queue', (queueId) => {
-      if (queueId) {
-        socket.join(`queue:${queueId}:public`);
-        logger.debug(`Socket ${socket.id} joined queue:${queueId}:public`);
-      }
+    socket.on('join:queue', id => {
+      if (objectId(id)) socket.join(`queue:${id}:public`);
     });
-
-    // Customer Ticket tracker room
-    socket.on('join:ticket', (tokenOrId) => {
-      if (tokenOrId) {
-        socket.join(`ticket:${tokenOrId}`);
-        logger.debug(`Socket ${socket.id} joined ticket:${tokenOrId}`);
-      }
+    socket.on('join:ticket', token => {
+      if (typeof token === 'string' && /^[a-f0-9]{48}$/.test(token)) socket.join(`ticket:${token}`);
     });
-
-    // Room leave
-    socket.on('leave:room', (roomName) => {
-      if (roomName) {
-        socket.leave(roomName);
-        logger.debug(`Socket ${socket.id} left room ${roomName}`);
-      }
-    });
-
-    socket.on('disconnect', (reason) => {
-      logger.debug(`Socket disconnected: ${socket.id} (${reason})`);
+    socket.on('leave:room', room => {
+      if (typeof room === 'string') socket.leave(room);
     });
   });
-
   return io;
 }
 
-export function getIO() {
-  return io;
-}
+export function getIO() { return io; }
 
-/**
- * Emit event to one or more room names safely
- */
 export function broadcastToRoom(rooms, event, payload) {
   if (!io) return;
-  const roomList = Array.isArray(rooms) ? rooms : [rooms];
-  for (const r of roomList) {
-    if (r) {
-      io.to(r).emit(event, payload);
+  for (const room of Array.isArray(rooms) ? rooms : [rooms]) {
+    if (!room) continue;
+    // Public screens and mixed-permission operator rooms refresh via their scoped HTTP endpoints.
+    if (room.endsWith(':public') || room.endsWith(':ops')) {
+      io.to(room).emit(event, { queueId: payload.queueId, status: payload.status });
+    } else {
+      io.to(room).emit(event, payload);
     }
   }
 }

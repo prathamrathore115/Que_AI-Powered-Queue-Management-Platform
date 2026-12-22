@@ -1,9 +1,8 @@
 # Que — AI-Powered Queue Management Platform
 
-Que is a production-ready multi-tenant SaaS platform that enables customers to discover businesses, join virtual queues, book appointments, track ticket progress in real time, and view ML-estimated waiting times. Businesses use Que to manage walk-ins, digital kiosk entries, appointments, physical counters, staff, real-time audio/visual notifications, and business intelligence analytics.
+Que is a multi-tenant SaaS platform that enables customers to discover businesses, join virtual queues, book appointments, track ticket progress in real time, and view ML-estimated waiting times. Businesses use Que to manage walk-ins, digital kiosk entries, appointments, physical counters, staff, real-time audio/visual notifications, and business intelligence analytics.
 
-> **Project Status:** **All 9 Development Milestones 100% Completed & Verified**.
-> Tested across 106 unit & integration tests, PWA-enabled, WCAG 2.2 AA compliant, and Docker orchestration ready. See [docs/LAUNCH_READINESS_REPORT.md](docs/LAUNCH_READINESS_REPORT.md).
+> Start with the [setup and deployment guide](docs/DEPLOYMENT.md). Earlier milestone reports describe past development work. Validate your target environment before launch.
 
 ## Table of Contents
 
@@ -912,203 +911,19 @@ emitting private data.
 
 ## Environment Variables
 
-Create local `.env` files from `.env.example`. These names are
-illustrative and should be finalized alongside implementation.
-
-### `client/.env`
-
-``` dotenv
-VITE_API_BASE_URL=http://localhost:5000/api/v1
-VITE_SOCKET_URL=http://localhost:5000
-```
-
-Never put private keys or server secrets in `VITE_` variables; frontend
-variables are exposed to the browser.
-
-### `server/.env`
-
-``` dotenv
-NODE_ENV=development
-PORT=5000
-CLIENT_ORIGIN=http://localhost:5173
-MONGODB_URI=mongodb://127.0.0.1:27017/que
-JWT_SECRET=replace-with-a-strong-local-development-secret
-ML_SERVICE_URL=http://localhost:8000
-
-# Optional integrations; configure only when implemented.
-REDIS_URL=
-EMAIL_FROM=
-EMAIL_PROVIDER_API_KEY=
-PLACES_PROVIDER_API_KEY=
-SMS_PROVIDER_API_KEY=
-```
-
-Choose and implement one authentication strategy before finalizing auth
-variables. Never use the placeholder secret in production.
-
-### `ml-service/.env`
-
-``` dotenv
-APP_ENV=development
-HOST=0.0.0.0
-PORT=8000
-MODEL_PATH=artifacts/wait_time_model.joblib
-```
-
-Protect a private ML service with network restrictions or service
-authentication.
+Use server/.env for local development. The setup script creates this file with private keys on first run. Production Compose reads a separate root .env. See [database configuration](docs/DEPLOYMENT.md).
 
 ## Local Development Setup
 
-### Prerequisites
-
--   Git
--   Supported Node.js LTS and npm
--   Python version supported by selected ML dependencies
--   MongoDB locally or MongoDB Atlas
--   Optional Redis for jobs/distributed socket support
--   Provider credentials only for integrations being developed
-
-### 1. Clone
-
-``` bash
-git clone <your-repository-url>
-cd que
-```
-
-Replace the placeholder with your repository URL.
-
-### 2. Frontend
-
-``` bash
-cd client
-npm install
-npm run dev
-```
-
-Create `client/.env` from `.env.example`. The `dev` script must be
-defined in `package.json`.
-
-### 3. Backend
-
-In another terminal:
-
-``` bash
-cd server
-npm install
-npm run dev
-```
-
-Create `server/.env` and configure MongoDB, CORS, authentication, and
-any integrations. The `dev` script must be defined in `package.json`.
-
-### 4. ML service
-
-In another terminal, from `ml-service`:
-
-``` bash
-python -m venv .venv
-```
-
-Activate on Windows PowerShell:
-
-``` powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-Activate on macOS/Linux:
-
-``` bash
-source .venv/bin/activate
-```
-
-Install and run:
-
-``` bash
-pip install -r requirements.txt
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-This assumes `app.main:app` and the dependencies have been implemented.
-
-### 5. Verify
-
--   Frontend loads.
--   Backend health endpoint responds once implemented.
--   Backend connects to MongoDB.
--   ML health endpoint responds once implemented.
--   CORS and Socket.IO work from the frontend.
--   An end-to-end test can register/login, discover a Que business, join
-    an open queue, receive an update, and complete the entry.
-
-Configure Atlas network access and credentials securely. Use a separate
-database for tests where practical.
+From the repository root, run `npm run install:all` followed by `npm run dev`. Open http://localhost:5173. MongoDB starts automatically for the default local URI. The optional ML service requires Python dependencies. Use `npm run dev:all` after setting those up.
 
 ## Testing Strategy
 
-### Frontend
-
--   Form validation and error messages
--   Protected routes and role-aware navigation
--   Queue ticket/status display
--   Appointment booking/cancellation
--   Loading, empty, error, and reconnect states
--   Accessibility and responsive layouts
-
-### Backend
-
--   Queue transition rules and ticket allocation
--   Membership/permission checks and cross-tenant isolation
--   Duplicate-entry prevention and concurrent ticket allocation
--   Appointment slot calculations and concurrent conflict handling
--   Cancellation/rescheduling rules
--   Prediction fallback and notification idempotency
--   Analytics date/business filters
-
-### ML
-
--   Input validation and prediction output schema
--   Model loading and missing-model fallback
--   Held-out evaluation metrics
--   Missing/out-of-range features and model version reporting
-
-### End-to-end
-
-Use Playwright for critical journeys: 1. Customer searches and sees
-registered versus unregistered businesses correctly. 2. Customer joins
-an eligible queue. 3. Staff calls and completes an entry. 4. Customer
-books an appointment. 5. A conflicting booking is rejected. 6. Staff
-cannot access a business they do not belong to. 7. A disconnected client
-reconnects and retrieves current queue state.
+Run `npm test`, `npm run smoke --prefix server`, `npm run build`, and `npm run lint`. Python tests and an isolated MongoDB smoke test are included in CI.
 
 ## Deployment Plan
 
-A possible deployment layout:
-
--   Frontend: Vercel or equivalent
--   Node API and Socket.IO: Node-compatible cloud service
--   Python ML service: Python-compatible host
--   Database: MongoDB Atlas
--   Optional jobs: Redis + BullMQ
--   Notifications: email provider and optional SMS/WhatsApp provider
--   Discovery: approved places provider
--   Monitoring: structured logs, error monitoring, health checks, and
-    alerts
-
-### Production checklist
-
--   [x] Secrets configured securely; no secrets in Git
--   [x] HTTPS and CORS/cookie settings verified
--   [x] Database least-privilege credentials and indexes
--   [x] Tenant isolation and permissions tested (15 test suites)
--   [x] Concurrent ticket allocation and appointment conflicts tested
--   [x] Socket.IO room authorization and event broadcasts tested
--   [x] Notification retries and duplicate prevention tested
--   [x] ML fallback and synthetic boost model tested
--   [x] Monitoring endpoints (`/api/v1/health`, `/api/v1/ready`) and backups documented
--   [x] Disaster recovery procedure documented in `docs/DEPLOYMENT.md`
--   [x] Privacy, PII masking, retention, and deletion behavior documented in `docs/SECURITY.md`
--   [x] 100% test pass rate across Node, React, and Python suites (106 tests)
+Follow [the deployment guide](docs/DEPLOYMENT.md) for MongoDB Atlas or a bundled database, SMTP, HTTPS and post-deployment checks.
 
 ## Development Roadmap & Milestones Status
 

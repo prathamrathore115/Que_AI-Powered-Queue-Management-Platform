@@ -10,7 +10,7 @@ import { NotFoundError, ForbiddenError, ValidationError } from '../utils/errors.
 export function authorizeTenant(requiredPermission = null) {
   return async (req, res, next) => {
     try {
-      let businessId = req.params.businessId || req.body?.businessId || req.query?.businessId;
+      let businessId = req.params.businessId;
 
       if (!businessId && req.params.queueId) {
         const Queue = (await import('../models/Queue.js')).default;

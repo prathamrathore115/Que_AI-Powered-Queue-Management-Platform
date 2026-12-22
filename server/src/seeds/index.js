@@ -11,6 +11,9 @@ import Review from '../models/Review.js';
 import { hashPassword } from '../utils/security.js';
 
 async function seed() {
+  if (env.NODE_ENV === 'production' || !/^mongodb:\/\/(localhost|127\.0\.0\.1):27017\/que$/.test(env.MONGODB_URI)) {
+    throw new Error('Demo seed clears data and is restricted to the local development database.');
+  }
   console.log('Connecting to database...');
   await mongoose.connect(env.MONGODB_URI);
   console.log('Clearing existing test data...');

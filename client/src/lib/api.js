@@ -1,3 +1,4 @@
+import { reconnectSocket } from '@/hooks/useSocket';
 import axios from 'axios';
 
 const api = axios.create({
@@ -21,10 +22,13 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+let refreshPromise;
+
 // Response interceptor — unwrap { success, data, error } envelope
 api.interceptors.response.use(
   (response) => {
     // If enveloped with success: true, return response.data so response.data.user etc. are accessible
+    if (/^\/auth\/(login|logout|refresh)$/.test(response.config.url)) reconnectSocket();
     return response.data;
   },
   async (error) => {
@@ -32,12 +36,15 @@ api.interceptors.response.use(
 
     // 401 — attempt token refresh once for non-auth requests
     const isAuthEndpoint =
-      originalRequest.url?.includes('/auth/') || originalRequest.url?.includes('/users/me');
+      originalRequest.url?.includes('/auth/');
 
     if (error.response?.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
       originalRequest._retry = true;
       try {
-        await axios.post('/api/v1/auth/refresh', {}, { withCredentials: true });
+        refreshPromise ??= api.post('/auth/refresh', {}).finally(() => {
+          refreshPromise = null;
+        });
+        await refreshPromise;
         return api(originalRequest);
       } catch {
         // Refresh failed — reject cleanly so Zustand auth store or ProtectedRoute handles state

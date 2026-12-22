@@ -305,6 +305,7 @@ describe('Core Queue Engine (Milestone 4)', () => {
     it('transitions ticket from called to serving', async () => {
       const mockEntry = {
         _id: entry1_Id,
+        businessId: businessA_Id,
         status: 'called',
         save: vi.fn().mockResolvedValue(true),
         toJSON: () => ({ id: entry1_Id, status: 'serving' }),
@@ -327,6 +328,7 @@ describe('Core Queue Engine (Milestone 4)', () => {
     it('transitions ticket from serving to completed', async () => {
       const mockEntry = {
         _id: entry1_Id,
+        businessId: businessA_Id,
         status: 'serving',
         save: vi.fn().mockResolvedValue(true),
         toJSON: () => ({ id: entry1_Id, status: 'completed' }),
@@ -349,6 +351,7 @@ describe('Core Queue Engine (Milestone 4)', () => {
     it('rejects invalid state transition (cannot complete from waiting)', async () => {
       const mockEntry = {
         _id: entry1_Id,
+        businessId: businessA_Id,
         status: 'waiting',
       };
 

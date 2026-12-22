@@ -1,3 +1,4 @@
+import { formatInTimeZone } from 'date-fns-tz';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
@@ -37,6 +38,7 @@ export default function AppointmentBookingPage() {
   const [selectedSlot, setSelectedSlot] = useState(null);
 
   // Hold State
+  const [holding, setHolding] = useState(false);
   const [holdToken, setHoldToken] = useState(null);
   const [holdSecondsLeft, setHoldSecondsLeft] = useState(300);
   const [holdExpired, setHoldExpired] = useState(false);
@@ -57,10 +59,12 @@ export default function AppointmentBookingPage() {
       if (!businessId) return;
       try {
         const [bizRes, servRes] = await Promise.all([
-          api.get(`/businesses/${businessId}`),
+          api.get(`/discovery/businesses/${businessId}`),
           api.get(`/businesses/${businessId}/services`),
         ]);
         setBusiness(bizRes.data);
+        const tomorrow = new Date(Date.now() + 86400000);
+        setSelectedDate(formatInTimeZone(tomorrow, bizRes.data.timezone || 'UTC', 'yyyy-MM-dd'));
         const bookableServices = (servRes.data || []).filter((s) => s.isActive && s.isBookable !== false);
         setServices(bookableServices);
         if (bookableServices.length > 0) {
@@ -102,40 +106,40 @@ export default function AppointmentBookingPage() {
 
   // Hold countdown timer
   useEffect(() => {
-    if (!holdToken || holdSecondsLeft <= 0) return;
-    const interval = setInterval(() => {
-      setHoldSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setHoldExpired(true);
-          setHoldToken(null);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [holdToken, holdSecondsLeft]);
+    if (step === 5 || !holdToken) return;
+    if (holdSecondsLeft <= 0) {
+      setHoldExpired(true);
+      if (step === 4) setStep(3);
+      setHoldToken(null);
+      return;
+    }
+    const timer = setTimeout(() => setHoldSecondsLeft(prev => prev - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [holdToken, holdSecondsLeft, step]);
 
   // Next 14 dates for strip
   const dateOptions = useMemo(() => {
     const list = [];
-    const today = new Date();
+    const today = new Date(formatInTimeZone(new Date(), business?.timezone || 'UTC', 'yyyy-MM-dd') + 'T12:00:00Z');
     for (let i = 0; i < 14; i++) {
       const d = new Date(today);
-      d.setDate(today.getDate() + i);
+      d.setUTCDate(today.getUTCDate() + i);
       const iso = d.toISOString().split('T')[0];
-      const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
-      const dayNum = d.getDate();
-      const monthName = d.toLocaleDateString('en-US', { month: 'short' });
+      const dayName = d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+      const dayNum = d.getUTCDate();
+      const monthName = d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
       list.push({ iso, dayName, dayNum, monthName, isToday: i === 0 });
     }
     return list;
-  }, []);
+  }, [business?.timezone]);
 
   // Handle slot selection & hold placement
   const handleSelectSlot = async (slot) => {
-    if (!slot.isAvailable) return;
-    setSelectedSlot(slot);
+    if (!slot.isAvailable || holding) return;
+    setHolding(true);
+    setError('');
+    setHoldToken(null);
+    setSelectedSlot(null);
     setHoldExpired(false);
     try {
       const res = await api.post('/appointments/hold', {
@@ -145,18 +149,22 @@ export default function AppointmentBookingPage() {
         startTime: slot.startTime,
       });
       if (res.data?.holdToken) {
+        setSelectedSlot(slot);
         setHoldToken(res.data.holdToken);
         setHoldSecondsLeft(300); // 5 minutes
       }
-    } catch {
-      // Slot hold error
+    } catch (err) {
+      setError(err.message || "Slot unavailable. Please select another time.");
+      fetchSlots();
+    } finally {
+      setHolding(false);
     }
   };
 
   // Submit appointment booking
   const handleConfirmBooking = async (e) => {
     e.preventDefault();
-    if (!selectedSlot) return;
+    if (!selectedSlot || !holdToken) return;
     setBookingSubmitting(true);
     setError('');
 
@@ -178,6 +186,7 @@ export default function AppointmentBookingPage() {
     } catch (err) {
       setError(err.message || 'Failed to complete booking. Slot might have been taken.');
       setHoldToken(null);
+      setStep(3);
     } finally {
       setBookingSubmitting(false);
     }
@@ -186,7 +195,15 @@ export default function AppointmentBookingPage() {
   const downloadICS = () => {
     if (!confirmedBooking?._id && !confirmedBooking?.id) return;
     const apptId = confirmedBooking.id || confirmedBooking._id;
-    window.open(`${api.defaults.baseURL}/appointments/${apptId}/ics`, '_blank');
+    api.get(`/appointments/${apptId}/ics`, {
+      responseType: 'blob', headers: { 'X-Booking-Code': confirmedBooking.confirmationCode },
+    }).then(blob => {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'appointment.ics';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    }).catch(() => setError('Could not download calendar invitation'));
   };
 
   if (loading) {
@@ -399,6 +416,7 @@ export default function AppointmentBookingPage() {
                     <button
                       key={d.iso}
                       type="button"
+                      disabled={holding}
                       onClick={() => setSelectedDate(d.iso)}
                       className={`flex flex-col items-center justify-center min-w-[70px] py-3 px-2 rounded-2xl border text-center transition-all ${
                         isSelected
@@ -445,7 +463,7 @@ export default function AppointmentBookingPage() {
                               <button
                                 key={slot.time}
                                 type="button"
-                                disabled={!slot.isAvailable}
+                                disabled={holding || !slot.isAvailable}
                                 onClick={() => handleSelectSlot(slot)}
                                 className={`py-2 px-1 text-xs font-mono font-bold rounded-xl border transition-all ${
                                   isChosen
@@ -470,7 +488,7 @@ export default function AppointmentBookingPage() {
               <Button variant="outline" onClick={() => setStep(2)} className="gap-1.5">
                 <ChevronLeft size={16} /> Back
               </Button>
-              <Button onClick={() => setStep(4)} disabled={!selectedSlot} className="gap-1.5">
+              <Button onClick={() => setStep(4)} disabled={!selectedSlot || !holdToken || holding} className="gap-1.5">
                 Continue to Details <ArrowRight size={16} />
               </Button>
             </CardFooter>
@@ -563,7 +581,7 @@ export default function AppointmentBookingPage() {
                 <Button type="button" variant="outline" onClick={() => setStep(3)} className="gap-1.5">
                   <ChevronLeft size={16} /> Back
                 </Button>
-                <Button type="submit" disabled={bookingSubmitting} className="gap-1.5">
+                <Button type="submit" disabled={bookingSubmitting || !holdToken} className="gap-1.5">
                   {bookingSubmitting ? (
                     <>
                       <Loader2 size={16} className="animate-spin" /> Confirming...

@@ -16,6 +16,10 @@ function getSocket() {
       timeout: 20000,
     });
 
+    socketInstance.on('disconnect', reason => {
+      if (reason === 'io server disconnect') socketInstance.connect();
+    });
+
     // Re-join tracked rooms upon reconnect
     socketInstance.on('connect', () => {
       activeRooms.forEach((room) => {
@@ -30,6 +34,10 @@ function getSocket() {
     });
   }
   return socketInstance;
+}
+
+export function reconnectSocket() {
+  if (socketInstance) socketInstance.disconnect().connect();
 }
 
 export function useSocket() {

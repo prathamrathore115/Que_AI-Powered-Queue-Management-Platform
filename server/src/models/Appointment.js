@@ -78,7 +78,7 @@ const appointmentSchema = new mongoose.Schema(
       unique: true,
       uppercase: true,
       index: true,
-      default: () => 'APT-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
+      default: () => 'APT-' + crypto.randomBytes(16).toString('hex').toUpperCase(),
     },
     cancellationReason: {
       type: String,
@@ -136,6 +136,12 @@ const appointmentSchema = new mongoose.Schema(
     },
   }
 );
+
+// Reject concurrent confirmations for the same staff and start, including unassigned slots.
+appointmentSchema.index({ businessId: 1, staffMemberId: 1, scheduledStartTime: 1 }, {
+  unique: true,
+  partialFilterExpression: { status: { $in: ['pending', 'confirmed', 'checked_in', 'in_service'] } },
+});
 
 // Compound index for fast conflict checking on staff or business
 appointmentSchema.index({ businessId: 1, scheduledStartTime: 1, scheduledEndTime: 1, status: 1 });

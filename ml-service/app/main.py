@@ -1,5 +1,5 @@
 import os
-from fastapi import FastAPI, HTTPException, status, Header
+from fastapi import FastAPI, HTTPException, status, Header, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from .schemas import PredictionRequest, PredictionResponse, ModelInfoResponse
 from .model_loader import model_instance
@@ -21,7 +21,7 @@ app.add_middleware(
 SERVICE_TOKEN = os.getenv("ML_SERVICE_TOKEN")
 
 def verify_token(authorization: str = Header(None)):
-    if SERVICE_TOKEN and authorization:
+    if SERVICE_TOKEN:
         expected = f"Bearer {SERVICE_TOKEN}"
         if authorization != expected:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid ML service token")
@@ -40,7 +40,7 @@ def model_info():
     info = model_instance.get_info()
     return info
 
-@app.post("/predict", response_model=PredictionResponse, tags=["Inference"])
+@app.post("/predict", dependencies=[Depends(verify_token)], response_model=PredictionResponse, tags=["Inference"])
 def predict(req: PredictionRequest):
     # Verify model is available; if not loaded, reports status
     if not model_instance.is_loaded:

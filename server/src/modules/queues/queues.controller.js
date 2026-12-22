@@ -60,9 +60,10 @@ export const queuesController = {
     try {
       const entry = await queuesService.issueTicket({
         ...req.body,
+        priority: req.body.source === 'walk_in' ? req.body.priority : 0,
         queueId: req.params.queueId,
         userId: req.user?._id || null,
-        source: req.body.source || (req.user ? 'remote_app' : 'walk_in'),
+        source: req.body.source === 'walk_in' ? 'walk_in' : 'remote_app',
       });
       res.status(201).json({ success: true, data: entry });
     } catch (err) {

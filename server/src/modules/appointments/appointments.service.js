@@ -1,3 +1,4 @@
+import { fromZonedTime } from 'date-fns-tz';
 import crypto from 'crypto';
 import Appointment from '../../models/Appointment.js';
 import SlotHold from '../../models/SlotHold.js';
@@ -16,7 +17,7 @@ export const appointmentsService = {
   /**
    * Get available booking slots for a business service on a given date (YYYY-MM-DD)
    */
-  async getAvailability({ businessId, serviceId, staffMemberId = null, date }) {
+  async getAvailability({ businessId, serviceId, staffMemberId = null, date, excludeAppointmentId = null }) {
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       throw new BadRequestError('Date must be formatted as YYYY-MM-DD');
     }
@@ -27,7 +28,7 @@ export const appointmentsService = {
     }
 
     const service = await Service.findOne({ _id: serviceId, businessId, isActive: true });
-    if (!service) {
+    if (!service || service.isBookable === false) {
       throw new NotFoundError('Service not found or inactive');
     }
 
@@ -72,8 +73,8 @@ export const appointmentsService = {
     const openMinutes = openH * 60 + openM;
     const closeMinutes = closeH * 60 + closeM;
 
-    const dayStart = new Date(`${date}T00:00:00.000Z`);
-    const dayEnd = new Date(`${date}T23:59:59.999Z`);
+    const dayStart = fromZonedTime(`${date}T00:00:00`, business.timezone || "UTC");
+    const dayEnd = fromZonedTime(`${date}T23:59:59.999`, business.timezone || "UTC");
 
     // 3. Fetch existing active appointments & holds
     const appointmentQuery = {
@@ -82,6 +83,7 @@ export const appointmentsService = {
       scheduledStartTime: { $lt: dayEnd },
       scheduledEndTime: { $gt: dayStart },
     };
+    if (excludeAppointmentId) appointmentQuery._id = { $ne: excludeAppointmentId };
     if (staffMemberId) {
       appointmentQuery.staffMemberId = staffMemberId;
     }
@@ -102,12 +104,12 @@ export const appointmentsService = {
     const slots = [];
     const now = new Date();
 
-    for (let m = openMinutes; m + durationMinutes <= closeMinutes; m += slotGranularityMinutes) {
+    for (let m = openMinutes; m + totalSpanMinutes <= closeMinutes; m += slotGranularityMinutes) {
       const hStr = String(Math.floor(m / 60)).padStart(2, '0');
       const mStr = String(m % 60).padStart(2, '0');
       const timeStr = `${hStr}:${mStr}`;
 
-      const slotStart = new Date(`${date}T${timeStr}:00.000Z`);
+      const slotStart = fromZonedTime(`${date}T${timeStr}:00`, business.timezone || "UTC");
       const slotEnd = new Date(slotStart.getTime() + durationMinutes * 60000);
       const slotEndWithBuffer = new Date(slotStart.getTime() + totalSpanMinutes * 60000);
 
@@ -117,7 +119,7 @@ export const appointmentsService = {
       // Check conflict with appointments
       const hasApptConflict = existingAppointments.some((appt) => {
         const apptStart = new Date(appt.scheduledStartTime).getTime();
-        const apptEnd = new Date(appt.scheduledEndTime).getTime();
+        const apptEnd = new Date(appt.scheduledEndTime).getTime() + (appt.bufferMinutes || 0) * 60000;
         return slotStart.getTime() < apptEnd && slotEndWithBuffer.getTime() > apptStart;
       });
 
@@ -125,7 +127,7 @@ export const appointmentsService = {
       const hasHoldConflict = activeHolds.some((hold) => {
         const holdStart = new Date(hold.startTime).getTime();
         const holdEnd = new Date(hold.endTime).getTime();
-        return slotStart.getTime() < holdEnd && slotEnd.getTime() > holdStart;
+        return slotStart.getTime() < holdEnd && slotEndWithBuffer.getTime() > holdStart;
       });
 
       const isAvailable = !isPast && !hasApptConflict && !hasHoldConflict;
@@ -201,7 +203,7 @@ export const appointmentsService = {
       ...(staffMemberId ? { staffMemberId } : {}),
     });
 
-    if (activeHold && activeHold.userId?.toString() !== userId?.toString()) {
+    if (activeHold && (!userId || activeHold.userId?.toString() !== userId.toString())) {
       throw new ConflictError('This slot is currently held by another customer. Please try again shortly.');
     }
 
@@ -280,10 +282,17 @@ export const appointmentsService = {
       throw new ConflictError('This slot is no longer available. Please select another time.');
     }
 
+    if (typeof holdToken !== 'string' || !await SlotHold.findOne({
+      holdToken, businessId, serviceId, userId, staffMemberId,
+      startTime: slotStart, endTime: slotEnd, expiresAt: { $gt: new Date() },
+    })) {
+      throw new ConflictError('Reservation expired or invalid. Please select a slot again.');
+    }
+
     // Determine initial status based on business settings (default confirmed)
     const initialStatus = 'confirmed';
 
-    const confirmationCode = 'APT-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+    const confirmationCode = 'APT-' + crypto.randomBytes(16).toString('hex').toUpperCase();
 
     const appointment = await Appointment.create({
       businessId,
@@ -317,12 +326,15 @@ export const appointmentsService = {
     // Send confirmation email
     if (customerEmail) {
       const formattedDate = slotStart.toLocaleDateString('en-US', {
+        timeZone: business.timezone || 'UTC',
         weekday: 'long',
         month: 'long',
         day: 'numeric',
         year: 'numeric',
       });
       const formattedTime = slotStart.toLocaleTimeString('en-US', {
+        timeZone: business.timezone || 'UTC',
+        timeZoneName: 'short',
         hour: 'numeric',
         minute: '2-digit',
       });
@@ -377,7 +389,7 @@ export const appointmentsService = {
       throw new NotFoundError('Appointment not found');
     }
 
-    if (['completed', 'cancelled', 'no_show'].includes(appointment.status)) {
+    if (!['pending', 'confirmed'].includes(appointment.status)) {
       throw new BadRequestError(`Cannot reschedule an appointment in ${appointment.status} status`);
     }
 
@@ -493,7 +505,7 @@ export const appointmentsService = {
       return { appointment, alreadyCheckedIn: true };
     }
 
-    if (['completed', 'cancelled', 'no_show'].includes(appointment.status)) {
+    if (appointment.status !== 'confirmed') {
       throw new BadRequestError(`Cannot check in an appointment in ${appointment.status} status`);
     }
 
@@ -531,7 +543,7 @@ export const appointmentsService = {
         queueId: targetQueue._id,
         businessId,
         serviceId: appointment.serviceId?._id || appointment.serviceId,
-        userId: appointment.userId || userId,
+        userId: appointment.userId || null,
         ticketNumber,
         sequenceNumber: sequence,
         customerName: appointment.customerName,
@@ -582,7 +594,12 @@ export const appointmentsService = {
       throw new NotFoundError('Appointment not found');
     }
 
-    const validActions = ['confirm', 'check_in', 'start_service', 'complete', 'cancel', 'no_show'];
+    const validActions = {
+      pending: ['confirm', 'cancel'],
+      confirmed: ['check_in', 'cancel', 'no_show'],
+      checked_in: ['start_service', 'cancel', 'no_show'],
+      in_service: ['complete'],
+    }[appointment.status] || [];
     if (!validActions.includes(action)) {
       throw new BadRequestError(`Invalid appointment action: ${action}`);
     }

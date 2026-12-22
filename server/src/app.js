@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -25,10 +27,13 @@ import { membershipsController } from './modules/memberships/memberships.control
 import { authenticate } from './middleware/authenticate.js';
 
 const app = express();
+if (env.TRUST_PROXY_HOPS) app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
 // ── Security Headers ──
 app.use(helmet({
-  contentSecurityPolicy: env.NODE_ENV === 'production' ? undefined : false,
+  contentSecurityPolicy: env.NODE_ENV === 'production' ? {
+    directives: { imgSrc: ["'self'", 'data:', 'https:'] },
+  } : false,
   crossOriginEmbedderPolicy: false,
 }));
 
@@ -37,7 +42,7 @@ app.use(cors({
   origin: env.CLIENT_ORIGIN.split(',').map(o => o.trim()),
   credentials: true,
   methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Request-Id', 'X-Idempotency-Key'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Request-Id', 'X-Idempotency-Key', 'X-Booking-Code'],
 }));
 
 // ── Body Parsing ──
@@ -65,6 +70,11 @@ app.use(rateLimit({
 }));
 
 // ── Health Check ──
+if (env.NODE_ENV === 'production') {
+  app.use(['/api/v1/auth/login', '/api/v1/auth/register', '/api/v1/auth/forgot-password'],
+    rateLimit({ windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false }));
+}
+
 app.get('/api/v1/health', (req, res) => {
   const db = getConnectionStatus();
   res.json({
@@ -114,6 +124,14 @@ app.post('/api/v1/invitations/:token/accept', authenticate, membershipsControlle
 
 // ── 404 & Error Handler ──
 app.use('/api', notFoundHandler);
+if (env.SERVE_CLIENT) {
+  const dist = fileURLToPath(new URL('../../client/dist/', import.meta.url));
+  app.use(express.static(dist));
+  app.get('/{*route}', (req, res, next) => {
+    if (!req.accepts('html') || req.path.startsWith('/assets/')) return next();
+    res.sendFile(path.join(dist, 'index.html'));
+  });
+}
 app.use(errorHandler);
 
 export default app;

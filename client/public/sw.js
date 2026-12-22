@@ -33,6 +33,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   // Pass non-GET and API requests directly to network
+  if (event.request.mode === 'navigate' || event.request.url.includes('/socket.io/')) return;
   if (event.request.method !== 'GET' || event.request.url.includes('/api/')) {
     return;
   }

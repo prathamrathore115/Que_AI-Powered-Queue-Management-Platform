@@ -2,7 +2,8 @@ import Queue from '../../models/Queue.js';
 import QueueEntry from '../../models/QueueEntry.js';
 import Business from '../../models/Business.js';
 import AuditLog from '../../models/AuditLog.js';
-import { BadRequestError, NotFoundError } from '../../utils/errors.js';
+import { canOperate } from '../../middleware/resourceAccess.js';
+import { BadRequestError, NotFoundError, ForbiddenError } from '../../utils/errors.js';
 import { broadcastToRoom } from '../../realtime/socket.js';
 import { notificationsService } from '../notifications/notifications.service.js';
 import { waitEstimatorService } from '../../services/estimation/wait-estimator.service.js';
@@ -238,6 +239,13 @@ export const queuesService = {
       throw new BadRequestError(`Cannot join queue: Queue is currently ${queue.status}`);
     }
 
+    if (source === 'walk_in' && !await canOperate(userId, queue.businessId, 'queues.operate')) {
+      throw new ForbiddenError('Walk-in tickets require an operator');
+    }
+    if (source === 'walk_in') {
+      if (queue.isWalkInAllowed === false) throw new BadRequestError('Walk-ins are disabled');
+      userId = null;
+    }
     if (source === 'remote_app' && !queue.isVirtualAllowed) {
       throw new BadRequestError('Remote queue joining is not enabled for this queue');
     }
@@ -453,6 +461,13 @@ export const queuesService = {
       throw new NotFoundError('Queue entry not found');
     }
 
+    if (!await canOperate(operatorId, entry.businessId, 'queues.operate')) {
+      if (action !== 'cancel' || !operatorId || String(entry.userId) !== String(operatorId)) {
+        throw new ForbiddenError('Ticket access denied');
+      }
+      notes = undefined;
+      counterName = undefined;
+    }
     const now = new Date();
 
     switch (action) {
@@ -542,7 +557,7 @@ export const queuesService = {
 
     await entry.save();
 
-    const eventName = `ticket:${action === 'call' ? 'called' : action === 'serve' ? 'serving' : action === 'complete' ? 'completed' : action === 'no-show' ? 'no_show' : action === 'recall' ? 'recalled' : action}`;
+    const eventName = `ticket:${action === 'call' ? 'called' : action === 'serve' ? 'serving' : action === 'complete' ? 'completed' : action === 'no-show' ? 'no_show' : action === 'recall' ? 'recalled' : action === 'cancel' ? 'cancelled' : action}`;
     broadcastToRoom(
       [
         `ticket:${entry._id}`,
@@ -600,8 +615,14 @@ export const queuesService = {
         ],
       });
 
-      const avgMins = entry.queueId?.averageServiceMinutes || 15;
-      estimatedWaitMinutes = peopleAhead * avgMins;
+      const estimate = await waitEstimatorService.estimateWaitTime({
+        businessId: entry.businessId._id,
+        queueId: entry.queueId._id,
+        serviceId: entry.serviceId?._id || null,
+        peopleAhead,
+        queueAverageServiceMinutes: entry.queueId.averageServiceMinutes || 15,
+      });
+      estimatedWaitMinutes = estimate.estimatedWaitMinutes;
     }
 
     return {
@@ -635,7 +656,7 @@ export const queuesService = {
         queueId,
         status: { $in: ['called', 'serving'] },
       })
-        .select('ticketNumber assignedCounter status calledAt servedAt customerName')
+        .select('ticketNumber assignedCounter status calledAt servedAt')
         .sort({ calledAt: -1 })
         .limit(6),
 

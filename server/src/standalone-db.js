@@ -1,5 +1,13 @@
 import net from 'net';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { MongoBinary, MongoMemoryServer } from 'mongodb-memory-server-core';
+import { mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import env from './config/env.js';
+
+if (env.NODE_ENV !== 'development' || !/^mongodb:\/\/(127\.0\.0\.1|localhost):27017\//.test(env.MONGODB_URI)) {
+  console.log('Using the configured external MongoDB instance.');
+  process.exit(0);
+}
 
 function isPortOpen(port, host = '127.0.0.1') {
   return new Promise((resolve) => {
@@ -21,6 +29,11 @@ function isPortOpen(port, host = '127.0.0.1') {
 }
 
 const alreadyRunning = await isPortOpen(27017);
+const binary = { version: '7.0.24' };
+if (process.argv.includes('--prepare')) {
+  if (!alreadyRunning) await MongoBinary.getPath(binary);
+  process.exit(0);
+}
 if (alreadyRunning) {
   console.log('MongoDB is already running on port 27017.');
   // Keep alive so parent concurrently process continues
@@ -28,9 +41,13 @@ if (alreadyRunning) {
 } else {
   console.log('Booting persistent local MongoDB instance on port 27017...');
 
+  const dbPath = fileURLToPath(new URL('../../.local-data/mongo', import.meta.url));
+  await mkdir(dbPath, { recursive: true });
   const mongod = await MongoMemoryServer.create({
+    binary,
     instance: {
       port: 27017,
+      dbPath, storageEngine: 'wiredTiger', ip: '127.0.0.1',
       dbName: 'que',
     },
   });

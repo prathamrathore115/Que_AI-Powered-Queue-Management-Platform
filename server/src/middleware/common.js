@@ -21,7 +21,7 @@ export function requestLogger(req, res, next) {
     logger.info('request', {
       requestId: req.id,
       method: req.method,
-      url: req.originalUrl,
+      url: req.originalUrl.split('?')[0].replace(/(\/tracker\/|\/invitations\/)[^/]+/, '$1[redacted]'),
       status: res.statusCode,
       duration: `${duration}ms`,
       ip: req.ip,

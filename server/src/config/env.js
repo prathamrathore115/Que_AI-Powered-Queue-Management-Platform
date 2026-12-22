@@ -1,12 +1,16 @@
 import { z } from 'zod';
 import dotenv from 'dotenv';
 
-dotenv.config();
+import { fileURLToPath } from 'node:url';
+
+dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().default(5000),
-  CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
+  CLIENT_ORIGIN: z.string().default(process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173'),
+  SERVE_CLIENT: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
+  BREVO_API_KEY: z.string().optional(),
 
   MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
 
@@ -18,7 +22,7 @@ const envSchema = z.object({
   COOKIE_SECURE: z.preprocess(v => v === 'true', z.boolean()).default(false),
   CSRF_SECRET: z.string().min(16, 'CSRF_SECRET must be at least 16 characters'),
 
-  EMAIL_TRANSPORT: z.enum(['console', 'smtp']).default('console'),
+  EMAIL_TRANSPORT: z.enum(['console', 'smtp', 'brevo']).default('console'),
   EMAIL_FROM: z.string().default('noreply@que.local'),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().optional(),
@@ -36,6 +40,7 @@ const envSchema = z.object({
   STORAGE_PROVIDER: z.enum(['local', 's3']).default('local'),
   UPLOAD_DIR: z.string().default('./uploads'),
 
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().default(900000),
   RATE_LIMIT_MAX: z.coerce.number().default(100),
 
